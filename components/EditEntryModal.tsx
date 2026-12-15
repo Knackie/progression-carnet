@@ -11,6 +11,8 @@ import { EntryStatus, MatchGoal } from '@/lib/matchPrep';
 import PointsDeltaInput, { parsePointsDelta } from './PointsDeltaInput';
 import { exampleFor } from '@/lib/sportExamples';
 import DisciplinePicker from './DisciplinePicker';
+import SuggestInput from './SuggestInput';
+import { useSuggestionLists } from '@/lib/suggestions';
 import { Discipline, entryDiscipline } from '@/lib/disciplines';
 
 interface EditEntryModalProps {
@@ -94,6 +96,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
   // A finished badminton score decides the result; the menu is only for matches without a score
   const liveSets = parseSets(setInputs);
   const derivedResult = isBadmintonMatch && !liveSets.error ? matchWinner(liveSets.sets) : null;
+  const suggestions = useSuggestionLists(selectedSport, isOpen);
 
   // Send prep fields only when they hold or held something, so editing still
   // works on a database without these columns.
@@ -399,15 +402,16 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
             <h4 className="text-lg font-bold text-green-900 mb-4">💪 3 Points Forts</h4>
             <div className="space-y-3">
               {strengths.map((strength, i) => (
-                <input
+                <SuggestInput
                   key={`strength-${i}`}
-                  type="text"
                   value={strength}
-                  onChange={(e) => {
+                  onChange={(value) => {
                     const newStrengths = [...strengths];
-                    newStrengths[i] = e.target.value;
+                    newStrengths[i] = value;
                     setStrengths(newStrengths);
                   }}
+                  suggestions={suggestions.strengths}
+                  exclude={strengths.filter((_, j) => j !== i)}
                   className="w-full px-4 py-3 rounded-lg border-2 border-green-300 bg-white text-green-900 font-semibold focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
                   placeholder={`ex. ${getExample(selectedSport, 'strengths', i)}`}
                 />
@@ -420,15 +424,16 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
             <h4 className="text-lg font-bold text-red-900 mb-4">⚠️ 3 Points Faibles</h4>
             <div className="space-y-3">
               {weaknesses.map((weakness, i) => (
-                <input
+                <SuggestInput
                   key={`weakness-${i}`}
-                  type="text"
                   value={weakness}
-                  onChange={(e) => {
+                  onChange={(value) => {
                     const newWeaknesses = [...weaknesses];
-                    newWeaknesses[i] = e.target.value;
+                    newWeaknesses[i] = value;
                     setWeaknesses(newWeaknesses);
                   }}
+                  suggestions={suggestions.weaknesses}
+                  exclude={weaknesses.filter((_, j) => j !== i)}
                   className="w-full px-4 py-3 rounded-lg border-2 border-red-300 bg-white text-red-900 font-semibold focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
                   placeholder={`ex. ${getExample(selectedSport, 'weaknesses', i)}`}
                 />
@@ -441,15 +446,16 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
             <h4 className="text-lg font-bold text-yellow-900 mb-4">🎯 3 Axes de Progression</h4>
             <div className="space-y-3">
               {axes.map((axis, i) => (
-                <input
+                <SuggestInput
                   key={`axis-${i}`}
-                  type="text"
                   value={axis}
-                  onChange={(e) => {
+                  onChange={(value) => {
                     const newAxes = [...axes];
-                    newAxes[i] = e.target.value;
+                    newAxes[i] = value;
                     setAxes(newAxes);
                   }}
+                  suggestions={suggestions.improvement_axes}
+                  exclude={axes.filter((_, j) => j !== i)}
                   className="w-full px-4 py-3 rounded-lg border-2 border-yellow-300 bg-white text-yellow-900 font-semibold focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
                   placeholder={`ex. ${getExample(selectedSport, 'improvements', i)}`}
                 />

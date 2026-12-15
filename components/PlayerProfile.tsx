@@ -9,6 +9,8 @@ import { BADMINTON_RANKS, CHESS_ELO_SUGGESTIONS } from '@/lib/rankings';
 import { SPORT_LABELS, SportDetails, sportDetails } from '@/lib/sportProfile';
 import { DISCIPLINE_LABELS, Discipline, DisciplineRanking, disciplineRanking, hasRanking } from '@/lib/disciplines';
 import DisciplinePicker from './DisciplinePicker';
+import SuggestInput from './SuggestInput';
+import { useSuggestionLists } from '@/lib/suggestions';
 
 type ListField = 'key_strengths' | 'key_weaknesses' | 'improvement_focus';
 
@@ -89,6 +91,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
 
   // Le simple garde les colonnes historiques ; double et mixte vont dans badminton_rankings
   const [rankDiscipline, setRankDiscipline] = useState<Discipline>('simple');
+  const suggestions = useSuggestionLists(activeSport, isEditing);
   const ranking = disciplineRanking(formData, rankDiscipline);
   const setRanking = (field: keyof DisciplineRanking, value: string) =>
     setFormData(prev => {
@@ -527,11 +530,12 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
               <h4 className="text-lg font-bold text-green-900 mb-4">💪 3 Points Forts Majeurs</h4>
               <div className="space-y-3">
                 {(details.key_strengths || []).map((strength, i) => (
-                  <input
+                  <SuggestInput
                     key={`strength-${i}`}
-                    type="text"
                     value={strength}
-                    onChange={(e) => handleArrayChange('key_strengths', i, e.target.value)}
+                    onChange={(value) => handleArrayChange('key_strengths', i, value)}
+                    suggestions={suggestions.strengths}
+                    exclude={(details.key_strengths || []).filter((_, j) => j !== i)}
                     className="w-full px-4 py-2 rounded-lg border-2 border-green-300 bg-white focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
                     placeholder={`ex. ${exampleForSports([activeSport], 'strengths', i)}`}
                   />
@@ -543,11 +547,12 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
               <h4 className="text-lg font-bold text-red-900 mb-4">⚠️ 3 Points Faibles Majeurs</h4>
               <div className="space-y-3">
                 {(details.key_weaknesses || []).map((weakness, i) => (
-                  <input
+                  <SuggestInput
                     key={`weakness-${i}`}
-                    type="text"
                     value={weakness}
-                    onChange={(e) => handleArrayChange('key_weaknesses', i, e.target.value)}
+                    onChange={(value) => handleArrayChange('key_weaknesses', i, value)}
+                    suggestions={suggestions.weaknesses}
+                    exclude={(details.key_weaknesses || []).filter((_, j) => j !== i)}
                     className="w-full px-4 py-2 rounded-lg border-2 border-red-300 bg-white focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
                     placeholder={`ex. ${exampleForSports([activeSport], 'weaknesses', i)}`}
                   />
@@ -559,11 +564,12 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
               <h4 className="text-lg font-bold text-yellow-900 mb-4">🎯 3 Domaines Prioritaires de Progression</h4>
               <div className="space-y-3">
                 {(details.improvement_focus || []).map((focus, i) => (
-                  <input
+                  <SuggestInput
                     key={`focus-${i}`}
-                    type="text"
                     value={focus}
-                    onChange={(e) => handleArrayChange('improvement_focus', i, e.target.value)}
+                    onChange={(value) => handleArrayChange('improvement_focus', i, value)}
+                    suggestions={suggestions.improvement_axes}
+                    exclude={(details.improvement_focus || []).filter((_, j) => j !== i)}
                     className="w-full px-4 py-2 rounded-lg border-2 border-yellow-300 bg-white focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:border-transparent"
                     placeholder={`ex. ${exampleForSports([activeSport], 'improvements', i)}`}
                   />
