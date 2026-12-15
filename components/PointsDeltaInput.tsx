@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import SignedIntInput from './SignedIntInput';
 
 interface PointsDeltaInputProps {
   value: string;
@@ -14,13 +15,12 @@ export default function PointsDeltaInput({ value, onChange, sport = 'badminton' 
     <div>
       <label className="block text-sm font-bold text-orange-900 mb-2">{chess ? 'Variation d’Elo' : 'Points de classement'}</label>
       <div className="flex gap-2">
-        <input
-          type="text"
-          inputMode="numeric"
+        <SignedIntInput
           value={value}
-          onChange={e => onChange(e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 4))}
-          placeholder={chess ? 'ex : 8 ou -6' : 'ex : 32 ou -10'}
-          className="w-full px-4 py-3 rounded-lg border-2 border-orange-300 bg-white text-orange-900 font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500"
+          onChange={onChange}
+          placeholder={chess ? 'ex : 8 (− si perdu)' : 'ex : 32 (− si perdu)'}
+          className="px-4 py-3 rounded-lg border-2 border-orange-300 bg-white text-orange-900 font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500"
+          buttonClassName="py-3"
         />
         <Link
           href="/dashboard/calculator"

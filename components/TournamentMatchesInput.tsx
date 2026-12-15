@@ -4,6 +4,7 @@ import { Sport } from '@/lib/types';
 import { BADMINTON_RANKING_GROUPS, CHESS_LEVELS } from '@/lib/rankings';
 import { EMPTY_SETS, SetInput, matchWinner, parseSets } from '@/lib/badmintonScore';
 import SetScoresInput, { DerivedResult } from './SetScoresInput';
+import SignedIntInput from './SignedIntInput';
 
 export type MatchResult = 'win' | 'loss' | 'draw';
 
@@ -114,18 +115,13 @@ export default function TournamentMatchesInput({ sport, matches, onUpdate, onAdd
                     <option value="loss">😔 {badminton ? 'Défaite' : 'Perte'}</option>
                   </select>
                 )}
-                <input
-                  type="text"
-                  inputMode="numeric"
+                <SignedIntInput
                   value={match.pointsDelta}
-                  onChange={e =>
-                    onUpdate(match.id, {
-                      pointsDelta: e.target.value.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 4),
-                    })
-                  }
-                  placeholder={badminton ? 'Points classement (ex : 32 ou -10)' : 'Variation d’Elo (ex : 8 ou -6)'}
-                  aria-label={`Match ${index + 1} : ${badminton ? 'points de classement' : 'variation d’Elo'}`}
+                  onChange={pointsDelta => onUpdate(match.id, { pointsDelta })}
+                  placeholder={badminton ? 'Points (− si perdu)' : 'Elo (− si perdu)'}
+                  ariaLabel={`Match ${index + 1} : ${badminton ? 'points de classement' : 'variation d’Elo'}`}
                   className={fieldClass}
+                  buttonClassName="py-2"
                 />
               </div>
 
