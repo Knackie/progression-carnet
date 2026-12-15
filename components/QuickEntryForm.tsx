@@ -54,6 +54,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
   const [axes, setAxes] = useState(['', '', '']);
 
   const [tournamentName, setTournamentName] = useState('');
+  const [tournamentNotes, setTournamentNotes] = useState('');
   const [tournamentMatches, setTournamentMatches] = useState<TournamentMatch[]>([newTournamentMatch(1)]);
   const [nextMatchId, setNextMatchId] = useState(2);
   
@@ -143,17 +144,22 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
     if (!name) throw new Error('Donnez un nom au tournoi');
 
     const badminton = selectedSport === 'badminton';
+    const impressions = tournamentNotes.trim();
     const prepared = tournamentMatches.map((match, i) => {
       const parsed = badminton ? parseSets(match.sets) : { sets: [], error: null };
       if (parsed.error) throw new Error(`Match ${i + 1} — ${parsed.error}`);
       const label = match.round.trim() ? `🏆 ${name} — ${match.round.trim()}` : `🏆 ${name}`;
+      // Les impressions concernent tout le tournoi : on les range une seule fois, avec le dernier match
+      const lines = [label, match.note.trim(), i === tournamentMatches.length - 1 && impressions ? `💭 ${impressions}` : '']
+        .filter(Boolean)
+        .join('\n');
       return {
         id: match.id,
         payload: {
           sport: selectedSport,
           date,
           entry_type: 'match',
-          notes: match.note.trim() ? `${label}\n${match.note.trim()}` : label,
+          notes: lines,
           score: parseInt(score),
           opponent_level: match.opponentLevel,
           match_result: (badminton ? matchWinner(parsed.sets) : null) ?? match.result,
@@ -182,6 +188,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
     }
 
     setTournamentName('');
+    setTournamentNotes('');
     setTournamentMatches([newTournamentMatch(nextMatchId)]);
     setNextMatchId(id => id + 1);
     setSuccess(`${saved} match${saved > 1 ? 's' : ''} enregistré${saved > 1 ? 's' : ''} !`);
@@ -324,13 +331,25 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
 
           {/* Tournoi : liste de matchs */}
           {isTournament && (
-            <TournamentMatchesInput
-              sport={selectedSport}
-              matches={tournamentMatches}
-              onUpdate={updateTournamentMatch}
-              onAdd={addTournamentMatch}
-              onRemove={removeTournamentMatch}
-            />
+            <>
+              <TournamentMatchesInput
+                sport={selectedSport}
+                matches={tournamentMatches}
+                onUpdate={updateTournamentMatch}
+                onAdd={addTournamentMatch}
+                onRemove={removeTournamentMatch}
+              />
+
+              <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-4 sm:p-6 border-2 border-purple-200">
+                <h4 className="text-lg font-bold text-purple-900 mb-4">💭 Impressions</h4>
+                <textarea
+                  value={tournamentNotes}
+                  onChange={(e) => setTournamentNotes(e.target.value)}
+                  className="w-full px-4 py-3 rounded-lg border-2 border-purple-300 bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent h-24 resize-none"
+                  placeholder="Comment s'est passé le tournoi, ton ressenti, ce que tu retiens..."
+                />
+              </div>
+            </>
           )}
 
           {/* Section 1.5: Match Details (only for matches) */}
