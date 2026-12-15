@@ -11,6 +11,7 @@ import Logo from '@/components/Logo';
 import PrepareMatchModal from '@/components/PrepareMatchModal';
 import GoalCard from '@/components/GoalCard';
 import InstallButton from '@/components/InstallButton';
+import Greeting from '@/components/Greeting';
 import { clearCache } from '@/lib/useCachedResource';
 
 const tileClass =
@@ -170,6 +171,8 @@ export default function DashboardPage() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12">
+        <Greeting />
+
         {/* Main action first, then shortcuts */}
         <div className="space-y-3 mb-8 sm:mb-12">
           <QuickEntryForm key={prefill ? 'prefilled' : 'empty'} prefill={prefill} onEntryCreated={handleEntryCreated} />
