@@ -7,6 +7,8 @@ import { padToThree } from '@/lib/form';
 import { exampleForSports, playStyleExample, seasonGoalExample } from '@/lib/sportExamples';
 import { BADMINTON_RANKS, CHESS_ELO_SUGGESTIONS } from '@/lib/rankings';
 import { SPORT_LABELS, SportDetails, sportDetails } from '@/lib/sportProfile';
+import { DISCIPLINE_LABELS, Discipline, DisciplineRanking, disciplineRanking, hasRanking } from '@/lib/disciplines';
+import DisciplinePicker from './DisciplinePicker';
 
 type ListField = 'key_strengths' | 'key_weaknesses' | 'improvement_focus';
 
@@ -27,6 +29,7 @@ interface PlayerProfileData {
   chess_target_ranking?: string;
   badminton_current_points?: number | string | null;
   badminton_target_points?: number | string | null;
+  badminton_rankings?: Partial<Record<'double' | 'mixte', DisciplineRanking>> | null;
   chess_profile?: SportDetails;
   key_strengths?: string[];
   key_weaknesses?: string[];
@@ -83,6 +86,44 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
   useEffect(() => {
     loadProfile();
   }, []);
+
+  // Le simple garde les colonnes historiques ; double et mixte vont dans badminton_rankings
+  const [rankDiscipline, setRankDiscipline] = useState<Discipline>('simple');
+  const ranking = disciplineRanking(formData, rankDiscipline);
+  const setRanking = (field: keyof DisciplineRanking, value: string) =>
+    setFormData(prev => {
+      if (rankDiscipline === 'simple') {
+        const legacy = {
+          current_ranking: 'current_ranking',
+          target_ranking: 'target_ranking',
+          current_points: 'badminton_current_points',
+          target_points: 'badminton_target_points',
+        } as const;
+        return { ...prev, [legacy[field]]: value };
+      }
+      const rankings = prev.badminton_rankings ?? {};
+      return { ...prev, badminton_rankings: { ...rankings, [rankDiscipline]: { ...rankings[rankDiscipline], [field]: value } } };
+    });
+
+  const buildRankings = () => {
+    const toNumber = (v: unknown) => {
+      const text = String(v ?? '').trim().replace(',', '.');
+      return text !== '' && !Number.isNaN(Number(text)) ? Number(text) : undefined;
+    };
+    const out: NonNullable<PlayerProfileData['badminton_rankings']> = {};
+    for (const d of ['double', 'mixte'] as const) {
+      const r = formData.badminton_rankings?.[d];
+      const cleaned: DisciplineRanking = {
+        current_ranking: r?.current_ranking?.trim().toUpperCase() || undefined,
+        target_ranking: r?.target_ranking?.trim().toUpperCase() || undefined,
+        current_points: toNumber(r?.current_points),
+        target_points: toNumber(r?.target_points),
+      };
+      if (hasRanking(cleaned)) out[d] = cleaned;
+    }
+    // Omitted when empty (works before the column exists), null to clear a saved one
+    return Object.keys(out).length ? out : profile?.badminton_rankings ? null : undefined;
+  };
 
   const loadProfile = async () => {
     try {
@@ -186,6 +227,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
           key_weaknesses: formData.key_weaknesses?.filter(w => w.trim()),
           improvement_focus: formData.improvement_focus?.filter(f => f.trim()),
           chess_profile: buildChessProfile(),
+          badminton_rankings: buildRankings(),
         }),
       });
 
@@ -378,15 +420,25 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
             </div>
 
             {activeSport === 'badminton' && (
-            <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-6 border-2 border-indigo-200 grid grid-cols-2 gap-4">
+            <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-4 sm:p-6 border-2 border-indigo-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <DisciplinePicker
+                  value={rankDiscipline}
+                  onChange={setRankDiscipline}
+                  label="🏸 Classement en"
+                  labelClassName="block text-sm font-bold text-indigo-900 mb-2"
+                />
+                <p className="text-xs text-indigo-800 mt-2">
+                  La FFBaD classe chaque joueur séparément en simple, double et mixte.
+                </p>
+              </div>
               <div>
-                <label className="block text-sm font-bold text-indigo-900 mb-2">🏸 Classement actuel</label>
+                <label className="block text-sm font-bold text-indigo-900 mb-2">🏸 Classement actuel ({DISCIPLINE_LABELS[rankDiscipline].toLowerCase()})</label>
                 <input
                   type="text"
-                  name="current_ranking"
                   list="badminton-ranks"
-                  value={formData.current_ranking || ''}
-                  onChange={handleInputChange}
+                  value={ranking.current_ranking || ''}
+                  onChange={e => setRanking('current_ranking', e.target.value)}
                   className="w-full px-4 py-2 rounded-lg border-2 border-indigo-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   placeholder="Ex: P11"
                 />
@@ -395,10 +447,9 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
                 <label className="block text-sm font-bold text-indigo-900 mb-2">🎯 Classement visé</label>
                 <input
                   type="text"
-                  name="target_ranking"
                   list="badminton-ranks"
-                  value={formData.target_ranking || ''}
-                  onChange={handleInputChange}
+                  value={ranking.target_ranking || ''}
+                  onChange={e => setRanking('target_ranking', e.target.value)}
                   className="w-full px-4 py-2 rounded-lg border-2 border-indigo-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   placeholder="Ex: R6"
                 />
@@ -408,9 +459,8 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
                 <input
                   type="text"
                   inputMode="decimal"
-                  name="badminton_current_points"
-                  value={formData.badminton_current_points ?? ''}
-                  onChange={handleInputChange}
+                  value={ranking.current_points ?? ''}
+                  onChange={e => setRanking('current_points', e.target.value)}
                   className="w-full px-4 py-2 rounded-lg border-2 border-indigo-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   placeholder="Ex: 420"
                 />
@@ -420,14 +470,13 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
                 <input
                   type="text"
                   inputMode="decimal"
-                  name="badminton_target_points"
-                  value={formData.badminton_target_points ?? ''}
-                  onChange={handleInputChange}
+                  value={ranking.target_points ?? ''}
+                  onChange={e => setRanking('target_points', e.target.value)}
                   className="w-full px-4 py-2 rounded-lg border-2 border-indigo-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                   placeholder="Ex: 600"
                 />
               </div>
-              <p className="col-span-2 text-xs text-indigo-800">
+              <p className="sm:col-span-2 text-xs text-indigo-800">
                 Cote et seuil du classement visé : à lire sur Poona / Badnet (la FFBaD les change chaque saison).
               </p>
               <datalist id="badminton-ranks">

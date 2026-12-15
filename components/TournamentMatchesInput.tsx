@@ -5,12 +5,15 @@ import { BADMINTON_RANKING_GROUPS, CHESS_LEVELS } from '@/lib/rankings';
 import { EMPTY_SETS, SetInput, matchWinner, parseSets } from '@/lib/badmintonScore';
 import SetScoresInput, { DerivedResult } from './SetScoresInput';
 import SignedIntInput from './SignedIntInput';
+import DisciplinePicker from './DisciplinePicker';
+import { Discipline } from '@/lib/disciplines';
 
 export type MatchResult = 'win' | 'loss' | 'draw';
 
 export interface TournamentMatch {
   id: number;
   round: string;
+  discipline: Discipline;
   opponentLevel: string;
   result: MatchResult;
   sets: SetInput[];
@@ -18,9 +21,10 @@ export interface TournamentMatch {
   note: string;
 }
 
-export const newTournamentMatch = (id: number): TournamentMatch => ({
+export const newTournamentMatch = (id: number, discipline: Discipline = 'simple'): TournamentMatch => ({
   id,
   round: '',
+  discipline,
   opponentLevel: '',
   result: 'win',
   sets: EMPTY_SETS.map(s => ({ ...s })),
@@ -65,6 +69,15 @@ export default function TournamentMatchesInput({ sport, matches, onUpdate, onAdd
                   </button>
                 )}
               </div>
+
+              {badminton && (
+                <DisciplinePicker
+                  value={match.discipline}
+                  onChange={discipline => onUpdate(match.id, { discipline })}
+                  label=""
+                  accent="amber"
+                />
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input

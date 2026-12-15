@@ -9,6 +9,12 @@ import SetScoresInput, { DerivedResult } from './SetScoresInput';
 import PointsDeltaInput, { parsePointsDelta } from './PointsDeltaInput';
 import { exampleFor } from '@/lib/sportExamples';
 import TournamentMatchesInput, { TournamentMatch, newTournamentMatch } from './TournamentMatchesInput';
+import DisciplinePicker from './DisciplinePicker';
+import { Discipline } from '@/lib/disciplines';
+
+// Envoyé seulement pour le double et le mixte : le simple reste la valeur par défaut,
+// et l'enregistrement fonctionne ainsi même avant la mise à jour de la base.
+const disciplineField = (discipline: Discipline) => (discipline === 'simple' ? {} : { discipline });
 
 export interface EntryPrefill {
   sport?: Sport;
@@ -35,6 +41,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
   const [isOpen, setIsOpen] = useState(!!prefill);
   const [selectedSport, setSelectedSport] = useState<Sport>(prefill?.sport ?? 'badminton');
   const [entryType, setEntryType] = useState<EntryType>('match');
+  const [discipline, setDiscipline] = useState<Discipline>('simple');
   const [date, setDate] = useState(prefill?.date ?? new Date().toISOString().split('T')[0]);
   const [score, setScore] = useState('5');
   const [opponentLevel, setOpponentLevel] = useState('');
@@ -78,7 +85,8 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
     setTournamentMatches(list => list.map(m => (m.id === id ? { ...m, ...changes } : m)));
 
   const addTournamentMatch = () => {
-    setTournamentMatches(list => [...list, newTournamentMatch(nextMatchId)]);
+    // Un tournoi enchaîne souvent la même discipline : on reprend celle du dernier match
+    setTournamentMatches(list => [...list, newTournamentMatch(nextMatchId, list[list.length - 1]?.discipline)]);
     setNextMatchId(id => id + 1);
   };
 
@@ -110,6 +118,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
       opponent_level: entryType === 'match' ? opponentLevel : null,
       match_result: entryType === 'match' ? derivedResult ?? matchResult : null,
       set_scores: parsed.sets.length ? parsed.sets : null,
+      ...(isBadmintonMatch ? disciplineField(discipline) : {}),
       points_delta: entryType === 'match' ? parsePointsDelta(pointsDelta) : null,
       strengths: strengths.filter(s => s.trim()),
       weaknesses: weaknesses.filter(w => w.trim()),
@@ -149,6 +158,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
           opponent_level: match.opponentLevel,
           match_result: (badminton ? matchWinner(parsed.sets) : null) ?? match.result,
           set_scores: parsed.sets.length ? parsed.sets : null,
+          ...(badminton ? disciplineField(match.discipline) : {}),
           points_delta: parsePointsDelta(match.pointsDelta),
           strengths: [],
           weaknesses: [],
@@ -327,6 +337,15 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
           {entryType === 'match' && (
             <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 sm:p-6 border-2 border-green-200">
               <h4 className="text-lg font-bold text-green-900 mb-4">👥 Détails du Match</h4>
+              {isBadmintonMatch && (
+                <div className="mb-4">
+                  <DisciplinePicker
+                    value={discipline}
+                    onChange={setDiscipline}
+                    labelClassName="block text-sm font-bold text-green-900 mb-2"
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-bold text-green-900 mb-2">Classement de l'Adversaire</label>
                 <select

@@ -1,3 +1,5 @@
+import { parseDiscipline } from './disciplines';
+
 export interface MatchGoal {
   text: string;
   achieved: boolean | null; // null until reviewed after the match
@@ -43,6 +45,7 @@ export function prepFields(body: Record<string, unknown>, onlyPresent: boolean) 
     game_plan: text(body.game_plan, 2000),
     match_goals: goals,
     points_delta: pointsDelta,
+    discipline: parseDiscipline(body.discipline),
   };
 
   const fields: Record<string, unknown> = {};

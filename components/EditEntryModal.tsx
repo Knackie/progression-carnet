@@ -10,12 +10,15 @@ import SetScoresInput, { DerivedResult } from './SetScoresInput';
 import { EntryStatus, MatchGoal } from '@/lib/matchPrep';
 import PointsDeltaInput, { parsePointsDelta } from './PointsDeltaInput';
 import { exampleFor } from '@/lib/sportExamples';
+import DisciplinePicker from './DisciplinePicker';
+import { Discipline, entryDiscipline } from '@/lib/disciplines';
 
 interface EditEntryModalProps {
   entry: {
     id: string;
     sport: 'badminton' | 'chess';
     entry_type: 'match' | 'training';
+    discipline?: Discipline | null;
     date: string;
     score?: number | null;
     opponent_level?: string | null;
@@ -46,6 +49,7 @@ const getExample = exampleFor;
 export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditEntryModalProps) {
   const [selectedSport, setSelectedSport] = useState<Sport>(entry.sport);
   const [entryType, setEntryType] = useState<'match' | 'training'>(entry.entry_type);
+  const [discipline, setDiscipline] = useState<Discipline>(entryDiscipline(entry));
   const [date, setDate] = useState(entry.date);
   const [score, setScore] = useState<number>(entry.score ?? 5);
   const [opponentLevel, setOpponentLevel] = useState(entry.opponent_level || '');
@@ -68,6 +72,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
     if (isOpen) {
       setSelectedSport(entry.sport);
       setEntryType(entry.entry_type);
+      setDiscipline(entryDiscipline(entry));
       setDate(entry.date);
       setScore(entry.score ?? 5);
       setOpponentLevel(entry.opponent_level || '');
@@ -100,6 +105,10 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
     if (goals.length || entry.match_goals?.length) payload.match_goals = goals;
     const points = entryType === 'match' ? parsePointsDelta(pointsDelta) : null;
     if (points != null || entry.points_delta != null) payload.points_delta = points;
+    // Le simple est la valeur par défaut (null) : on n'écrit la colonne que s'il y a quelque chose à enregistrer ou à effacer
+    if (isBadmintonMatch ? discipline !== 'simple' || entry.discipline : entry.discipline) {
+      payload.discipline = isBadmintonMatch && discipline !== 'simple' ? discipline : null;
+    }
     return payload;
   };
 
@@ -239,6 +248,15 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
           {entryType === 'match' && (
             <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 sm:p-6 border-2 border-green-200">
               <h4 className="text-lg font-bold text-green-900 mb-4">👥 Détails du Match</h4>
+              {isBadmintonMatch && (
+                <div className="mb-4">
+                  <DisciplinePicker
+                    value={discipline}
+                    onChange={setDiscipline}
+                    labelClassName="block text-sm font-bold text-green-900 mb-2"
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-bold text-green-900 mb-2">Classement de l'Adversaire</label>
                 <select

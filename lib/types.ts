@@ -1,5 +1,6 @@
 export type Sport = 'badminton' | 'chess';
 import type { SportDetails } from './sportProfile';
+import type { Discipline, DisciplineRanking } from './disciplines';
 
 export interface ProgressionEntry {
   id: string;
@@ -7,6 +8,7 @@ export interface ProgressionEntry {
   sport: Sport;
   date: string;
   entry_type: 'match' | 'training';
+  discipline?: Discipline | null; // Badminton : simple, double ou mixte (null = simple)
   
   // Journal libre
   notes: string;
@@ -52,6 +54,7 @@ export interface PlayerProfile {
   chess_target_ranking?: string; // Elo visé aux échecs
   badminton_current_points?: number | string | null; // Cote actuelle FFBaD
   badminton_target_points?: number | string | null; // Cote nécessaire pour le classement visé
+  badminton_rankings?: Partial<Record<'double' | 'mixte', DisciplineRanking>> | null; // Classements en double et en mixte
   chess_profile?: SportDetails; // Style, objectif, forces… côté échecs
   key_strengths?: string[]; // Points forts majeurs
   key_weaknesses?: string[]; // Points faibles majeurs

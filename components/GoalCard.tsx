@@ -6,6 +6,7 @@ import { findBadmintonRank, findElo, rankPath, rankSeries } from '@/lib/rankings
 import { SetScore } from '@/lib/badmintonScore';
 import { formatPoints } from '@/lib/ffbadPoints';
 import { useTheme } from '@/lib/ThemeContext';
+import { DISCIPLINES, DISCIPLINE_LABELS, Discipline, DisciplineRanking, disciplineRanking, entryDiscipline } from '@/lib/disciplines';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 const shortDate = (date: string) =>
@@ -14,6 +15,7 @@ const shortDate = (date: string) =>
 interface GoalEntry {
   sport: 'badminton' | 'chess';
   entry_type: 'match' | 'training';
+  discipline?: Discipline | null;
   date: string;
   status?: string | null;
   opponent_level?: string | null;
@@ -27,6 +29,7 @@ interface Profile {
   updated_at?: string | null;
   badminton_current_points?: number | string | null;
   badminton_target_points?: number | string | null;
+  badminton_rankings?: Partial<Record<'double' | 'mixte', DisciplineRanking>> | null;
   sports?: string[];
   current_ranking?: string | null;
   target_ranking?: string | null;
@@ -59,20 +62,33 @@ export default function GoalCard() {
   const monthPrefix = today.slice(0, 7);
   const monthName = new Date().toLocaleDateString('fr-FR', { month: 'long' });
 
-  const badmintonCurrent = findBadmintonRank(profile?.current_ranking);
-  const badmintonTarget = findBadmintonRank(profile?.target_ranking) ?? findBadmintonRank(profile?.season_objective);
-  const badmintonPath = badmintonCurrent && badmintonTarget ? rankPath(badmintonCurrent, badmintonTarget) : [];
+  const num = (v: number | string | null | undefined) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+
+  // Un objectif par discipline (simple, double, mixte) : chacune a son classement et ses points
+  const badmintonGoals = DISCIPLINES.map(({ value }) => {
+    const r = disciplineRanking(profile, value);
+    const current = findBadmintonRank(r.current_ranking);
+    const target = findBadmintonRank(r.target_ranking) ?? (value === 'simple' ? findBadmintonRank(profile?.season_objective) : null);
+    return {
+      discipline: value,
+      current,
+      target,
+      path: current && target ? rankPath(current, target) : [],
+      pointsCurrent: num(r.current_points),
+      pointsTarget: num(r.target_points),
+    };
+  });
+  const activeGoals = badmintonGoals.filter(g => g.path.length > 0);
+  const badmintonCurrent = badmintonGoals[0].current;
+  const badmintonTarget = badmintonGoals[0].target;
 
   // Elo was previously typed in the single ranking field
   const eloCurrent = findElo(profile?.chess_current_ranking) ?? (badmintonCurrent ? null : findElo(profile?.current_ranking));
   const eloTarget = findElo(profile?.chess_target_ranking);
 
-  const num = (v: number | string | null | undefined) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-  const pointsCurrent = num(profile?.badminton_current_points);
-  const pointsTarget = num(profile?.badminton_target_points);
   const since = profile?.updated_at ? localDate(new Date(profile.updated_at)) : null;
 
-  const showBadminton = badmintonPath.length > 0;
+  const showBadminton = activeGoals.length > 0;
   const showChess = eloCurrent != null && eloTarget != null && eloTarget > eloCurrent;
 
   const todayEntries = done.filter(e => e.date === today);
@@ -104,25 +120,30 @@ export default function GoalCard() {
   return (
     <div className="space-y-4">
       <TodayCard entries={todayEntries} />
-      {showBadminton && badmintonTarget && (
-        <BadmintonGoal
-          path={badmintonPath}
-          target={badmintonTarget}
-          month={done.filter(e => e.sport === 'badminton' && e.date.startsWith(monthPrefix))}
-          monthName={monthName}
-          points={
-            pointsCurrent != null && pointsTarget != null && pointsTarget > pointsCurrent
-              ? {
-                  current: pointsCurrent,
-                  target: pointsTarget,
-                  since,
-                  today,
-                  games: done.filter(e => e.sport === 'badminton' && e.entry_type === 'match'),
-                }
-              : null
-          }
-        />
-      )}
+      {activeGoals.map(goal => {
+        const ofDiscipline = (e: GoalEntry) => e.sport === 'badminton' && entryDiscipline(e) === goal.discipline;
+        return (
+          <BadmintonGoal
+            key={goal.discipline}
+            path={goal.path}
+            target={goal.target!}
+            disciplineLabel={activeGoals.length > 1 || goal.discipline !== 'simple' ? DISCIPLINE_LABELS[goal.discipline] : null}
+            month={done.filter(e => ofDiscipline(e) && e.date.startsWith(monthPrefix))}
+            monthName={monthName}
+            points={
+              goal.pointsCurrent != null && goal.pointsTarget != null && goal.pointsTarget > goal.pointsCurrent
+                ? {
+                    current: goal.pointsCurrent,
+                    target: goal.pointsTarget,
+                    since,
+                    today,
+                    games: done.filter(e => ofDiscipline(e) && e.entry_type === 'match'),
+                  }
+                : null
+            }
+          />
+        );
+      })}
       {showChess && eloCurrent != null && eloTarget != null && (
         <ChessGoal
           current={eloCurrent}
@@ -191,7 +212,21 @@ interface PointsGoal {
   games: GoalEntry[];
 }
 
-function BadmintonGoal({ path, target, month, monthName, points }: { path: string[]; target: string; month: GoalEntry[]; monthName: string; points: PointsGoal | null }) {
+function BadmintonGoal({
+  path,
+  target,
+  disciplineLabel,
+  month,
+  monthName,
+  points,
+}: {
+  path: string[];
+  target: string;
+  disciplineLabel: string | null;
+  month: GoalEntry[];
+  monthName: string;
+  points: PointsGoal | null;
+}) {
   const current = path[0];
   const matches = month.filter(e => e.entry_type === 'match');
   const wins = matches.filter(e => e.match_result === 'win').length;
@@ -206,7 +241,10 @@ function BadmintonGoal({ path, target, month, monthName, points }: { path: strin
   return (
     <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6">
       <div className="flex items-baseline justify-between gap-2 mb-3">
-        <h3 className="text-lg sm:text-xl font-bold text-gray-800">🎯 Objectif {target}</h3>
+        <h3 className="text-lg sm:text-xl font-bold text-gray-800">
+          🎯 Objectif {target}
+          {disciplineLabel && <span className="text-base font-semibold text-purple-600"> · {disciplineLabel}</span>}
+        </h3>
         <span className="text-sm text-gray-500">{path.length - 1} palier{path.length > 2 ? 's' : ''} à franchir</span>
       </div>
 
@@ -242,7 +280,9 @@ function BadmintonGoal({ path, target, month, monthName, points }: { path: strin
         </p>
       )}
 
-      <p className="text-sm font-semibold text-gray-700 mb-2">Bilan de {monthName} (badminton)</p>
+      <p className="text-sm font-semibold text-gray-700 mb-2">
+        Bilan de {monthName} (badminton{disciplineLabel ? ` · ${disciplineLabel.toLowerCase()}` : ''})
+      </p>
       {month.length === 0 ? (
         <p className="text-sm text-gray-500">Aucune séance ce mois-ci. Un entraînement ou un match, et le bilan se remplit.</p>
       ) : (

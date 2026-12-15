@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import EditEntryModal from './EditEntryModal';
 import RefreshIndicator from './RefreshIndicator';
 import { useEntriesResource } from '@/lib/useCachedResource';
+import { Discipline, DISCIPLINE_LABELS, entryDiscipline } from '@/lib/disciplines';
 import { legacyLevelLabel } from '@/lib/rankings';
 import { authFetch } from '@/lib/authFetch';
 import { SetScore, formatSets } from '@/lib/badmintonScore';
@@ -30,6 +31,7 @@ interface Entry {
   id: string;
   sport: 'badminton' | 'chess';
   entry_type: 'match' | 'training';
+  discipline?: Discipline | null;
   date: string;
   score?: number | null;
   opponent_level?: string | null;
@@ -229,6 +231,11 @@ export default function EntriesList() {
                   <span className="text-xs sm:text-sm font-semibold px-2 sm:px-3 py-1 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200">
                     {entry.entry_type === 'match' ? '🎯 Match' : '🏋️ Entraînement'}
                   </span>
+                  {entry.sport === 'badminton' && entry.entry_type === 'match' && (
+                    <span className="text-xs sm:text-sm font-semibold px-2 sm:px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200">
+                      {DISCIPLINE_LABELS[entryDiscipline(entry)]}
+                    </span>
+                  )}
                   {entry.entry_type === 'match' && (entry.opponent_level || entry.opponent_name) && (
                     <span className="text-xs sm:text-sm font-semibold px-2 sm:px-3 py-1 rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                       vs {[entry.opponent_name, entry.opponent_level && legacyLevelLabel(entry.opponent_level)].filter(Boolean).join(' · ')}

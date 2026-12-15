@@ -9,6 +9,7 @@ import RefreshIndicator from '@/components/RefreshIndicator';
 import { PlayerProfile as PlayerProfileType, Sport } from '@/lib/types';
 import { SPORT_LABELS, sportDetails } from '@/lib/sportProfile';
 import { findBadmintonRank, nextBadmintonRank } from '@/lib/rankings';
+import { DISCIPLINES, disciplineRanking } from '@/lib/disciplines';
 import { authFetch } from '@/lib/authFetch';
 import { useCachedResource, usePlayerProfileResource } from '@/lib/useCachedResource';
 
@@ -118,8 +119,6 @@ export default function ProfilePage() {
   const details = sportDetails(profile, activeSport);
   const sportEmoji = sports.map(s => (s === 'badminton' ? '🏸' : '♟️')).join(' ') || '🏅';
   const sportLabel = sports.map(s => (s === 'badminton' ? 'Badminton' : 'Échecs')).join(', ') || 'Aucun sport';
-  const nextRank = profile.current_ranking ? nextBadmintonRank(profile.current_ranking) : null;
-  const targetRank = findBadmintonRank(profile.target_ranking);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 p-4 md:p-8">
@@ -264,20 +263,26 @@ export default function ProfilePage() {
                 ) : (
                   <p className="text-sm opacity-90">Renseignez votre Elo dans votre profil.</p>
                 )
-              ) : profile.current_ranking ? (
-                <p className="text-lg font-semibold">
-                  <span className="text-3xl font-bold mr-2">{profile.current_ranking}</span>
-                  {nextRank && (
-                    <>
-                      Prochain palier : <span className="font-black">{nextRank}</span>
-                      {targetRank && targetRank !== nextRank && (
-                        <> · Objectif : <span className="font-black">{targetRank}</span></>
-                      )}
-                    </>
-                  )}
-                </p>
               ) : (
-                <p className="text-sm opacity-90">Renseignez votre classement dans votre profil.</p>
+                <div className="mt-1 grid grid-cols-3 gap-2 sm:gap-4">
+                  {DISCIPLINES.map(({ value, label }) => {
+                    const r = disciplineRanking(profile, value);
+                    const current = r.current_ranking?.trim();
+                    const next = current ? nextBadmintonRank(current) : null;
+                    const target = findBadmintonRank(r.target_ranking);
+                    return (
+                      <div key={value} className="min-w-0 rounded-xl bg-white/20 px-2 py-2 text-center">
+                        <p className="text-xs font-semibold opacity-90">{label}</p>
+                        <p className="text-2xl font-bold leading-tight">{current || '–'}</p>
+                        {current && (target || next) && (
+                          <p className="text-[11px] sm:text-xs opacity-90">
+                            {target && target !== current ? `Objectif ${target}` : next ? `Prochain ${next}` : ''}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
               {details.season_objective && (
                 <p className="text-sm opacity-90 mt-1">🎯 {details.season_objective}</p>

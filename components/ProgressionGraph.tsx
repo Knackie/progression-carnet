@@ -6,11 +6,15 @@ import { useTheme } from '@/lib/ThemeContext';
 import { useEntriesResource } from '@/lib/useCachedResource';
 import RefreshIndicator from './RefreshIndicator';
 import type { Sport } from '@/lib/types';
+import { DISCIPLINES, Discipline, entryDiscipline } from '@/lib/disciplines';
+
+type DisciplineFilter = Discipline | 'all';
 
 interface Entry {
   sport: Sport;
   date: string;
   entry_type: 'match' | 'training';
+  discipline?: Discipline | null;
   match_result?: 'win' | 'loss' | 'draw' | null;
   points_delta?: number | null;
   status?: string | null;
@@ -67,6 +71,7 @@ function buildDays(matches: Entry[]): DayPoint[] {
 export default function ProgressionGraph() {
   const { isDark } = useTheme();
   const [userSport, setUserSport] = useState<Sport | null>(null);
+  const [userDiscipline, setUserDiscipline] = useState<DisciplineFilter | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
@@ -89,8 +94,19 @@ export default function ProgressionGraph() {
   const sport: Sport = userSport ?? latestSport ?? 'badminton';
   const setSport = setUserSport;
 
-  const data = buildDays(matches.filter(e => e.sport === sport));
-  const hasPoints = sport === 'badminton' && data.some(d => d.points !== null);
+  // Les points cumulés n'ont de sens que pour une discipline : on ouvre sur celle du dernier match
+  const latestDiscipline = useMemo(() => {
+    const latest = [...matches].filter(e => e.sport === 'badminton').sort((a, b) => b.date.localeCompare(a.date))[0];
+    return latest ? entryDiscipline(latest) : 'simple';
+  }, [matches]);
+  const discipline: DisciplineFilter = userDiscipline ?? latestDiscipline;
+
+  const data = buildDays(
+    matches.filter(
+      e => e.sport === sport && (sport !== 'badminton' || discipline === 'all' || entryDiscipline(e) === discipline)
+    )
+  );
+  const hasPoints = sport === 'badminton' && discipline !== 'all' && data.some(d => d.points !== null);
   const hasDraws = data.some(d => d.draws > 0);
 
   if (!isHydrated) return null;
@@ -148,8 +164,23 @@ export default function ProgressionGraph() {
           </button>
         ))}
       </div>
+      {sport === 'badminton' && (
+        <div className="flex flex-wrap gap-2 mb-4 sm:mb-6 -mt-2">
+          {([{ value: 'all', label: 'Toutes' }, ...DISCIPLINES] as { value: DisciplineFilter; label: string }[]).map(d => (
+            <button
+              key={d.value}
+              onClick={() => setUserDiscipline(d.value)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
+                discipline === d.value ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+      )}
       {data.length === 0 ? (
-        <p className="text-center text-gray-500 text-sm py-12">Aucun match enregistré dans ce sport.</p>
+        <p className="text-center text-gray-500 text-sm py-12">Aucun match enregistré dans cette sélection.</p>
       ) : (
       <ResponsiveContainer width="100%" height={300}>
         <ComposedChart data={data} margin={{ top: 5, right: hasPoints ? 0 : 10, left: -20, bottom: 5 }}>

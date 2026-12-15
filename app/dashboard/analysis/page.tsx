@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Logo from '@/components/Logo';
 import RefreshIndicator from '@/components/RefreshIndicator';
 import { useEntriesResource } from '@/lib/useCachedResource';
+import { DISCIPLINES, Discipline, entryDiscipline } from '@/lib/disciplines';
 import { SetScore } from '@/lib/badmintonScore';
 import { rankSeries } from '@/lib/rankings';
 
@@ -16,6 +17,7 @@ interface Entry {
   id: string;
   sport: Sport;
   entry_type: 'match' | 'training';
+  discipline?: Discipline | null;
   date: string;
   score?: number | null;
   opponent_level?: string | null;
@@ -70,6 +72,7 @@ function winRate(wins: number, total: number) {
 export default function AnalysisPage() {
   const router = useRouter();
   const [sport, setSport] = useState<SportFilter>('all');
+  const [discipline, setDiscipline] = useState<Discipline | 'all'>('all');
 
   const { data, error: loadError, isRefreshing, refresh: loadEntries } = useEntriesResource<Entry & { status?: string }>();
   const entries = useMemo(() => (data ?? []).filter(e => e.status !== 'planned'), [data]);
@@ -82,7 +85,10 @@ export default function AnalysisPage() {
   }, [router, loadError]);
 
   const analysis = useMemo(() => {
-    const filtered = sport === 'all' ? entries : entries.filter(e => e.sport === sport);
+    const bySport = sport === 'all' ? entries : entries.filter(e => e.sport === sport);
+    // La discipline ne concerne que le badminton
+    const filtered =
+      sport === 'badminton' && discipline !== 'all' ? bySport.filter(e => entryDiscipline(e) === discipline) : bySport;
     const scores = filtered.map(e => e.score).filter((s): s is number => s != null);
     const matches = filtered.filter(e => e.entry_type === 'match');
     const wins = matches.filter(e => e.match_result === 'win').length;
@@ -114,7 +120,7 @@ export default function AnalysisPage() {
       weaknesses: topItems(filtered.map(e => e.weaknesses)),
       axes: topItems(filtered.map(e => e.improvement_axes)),
     };
-  }, [entries, sport]);
+  }, [entries, sport, discipline]);
 
   const showBadmintonStats = sport !== 'chess';
 
@@ -153,6 +159,22 @@ export default function AnalysisPage() {
             </button>
           ))}
         </div>
+
+        {sport === 'badminton' && (
+          <div className="flex flex-wrap gap-2 mb-6 -mt-3">
+            {([{ value: 'all', label: 'Toutes disciplines' }, ...DISCIPLINES] as { value: Discipline | 'all'; label: string }[]).map(d => (
+              <button
+                key={d.value}
+                onClick={() => setDiscipline(d.value)}
+                className={`px-3 py-1.5 rounded-full text-sm font-semibold transition ${
+                  discipline === d.value ? 'bg-purple-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100'
+                }`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {loading && <p className="text-gray-600 py-12 text-center">⌛ Chargement de votre analyse...</p>}
 

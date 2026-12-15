@@ -32,8 +32,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const sport = request.nextUrl.searchParams.get('sport');
-    const entries = (allEntries ?? []).filter(e => e.status !== 'planned' && (!sport || e.sport === sport));
+    const params = request.nextUrl.searchParams;
+        const sport = params.get('sport');
+        const discipline = params.get('discipline');
+        const entries = (allEntries ?? []).filter(
+          e =>
+            e.status !== 'planned' &&
+            (!sport || e.sport === sport) &&
+            // Sans discipline enregistrée, une entrée de badminton compte comme un simple
+            (!discipline || (e.sport === 'badminton' && (e.discipline ?? 'simple') === discipline))
+        );
 
     if (entries.length === 0) {
       return NextResponse.json({

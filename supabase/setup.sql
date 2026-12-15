@@ -38,6 +38,9 @@ ALTER TABLE progression_entries ADD COLUMN IF NOT EXISTS game_plan TEXT;
 ALTER TABLE progression_entries ADD COLUMN IF NOT EXISTS match_goals JSONB;
 -- Points de classement FFBaD gagnés (+) ou perdus (-) sur le match
 ALTER TABLE progression_entries ADD COLUMN IF NOT EXISTS points_delta INTEGER;
+-- Badminton : simple, double ou mixte (vide = simple)
+ALTER TABLE progression_entries ADD COLUMN IF NOT EXISTS discipline VARCHAR(10)
+  CHECK (discipline IN ('simple', 'double', 'mixte'));
 
 CREATE INDEX IF NOT EXISTS progression_entries_user_id_idx ON progression_entries(user_id);
 CREATE INDEX IF NOT EXISTS progression_entries_user_sport_date_idx ON progression_entries(user_id, sport, date DESC);
@@ -70,6 +73,9 @@ ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS chess_target_ranking VARCHA
 ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badminton_current_points NUMERIC(8,2);
 ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badminton_target_points NUMERIC(8,2);
 ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS chess_profile JSONB;
+-- Classements en double et en mixte (le simple reste dans current_ranking, target_ranking…) :
+-- {"double": {"current_ranking": "P10", "target_ranking": "P9", "current_points": 120, "target_points": 200}, "mixte": {...}}
+ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badminton_rankings JSONB;
 
 UPDATE player_profiles
 SET sports = ARRAY[sport]::TEXT[]
