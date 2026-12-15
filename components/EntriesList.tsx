@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import EditEntryModal from './EditEntryModal';
+import RefreshIndicator from './RefreshIndicator';
+import { useEntriesResource } from '@/lib/useCachedResource';
 import { legacyLevelLabel } from '@/lib/rankings';
 import { authFetch } from '@/lib/authFetch';
 import { SetScore, formatSets } from '@/lib/badmintonScore';
@@ -45,9 +47,6 @@ interface Entry {
 }
 
 export default function EntriesList() {
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [isHydrated, setIsHydrated] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -58,33 +57,9 @@ export default function EntriesList() {
     setIsHydrated(true);
   }, []);
 
-  useEffect(() => {
-    if (!isHydrated) return;
-    loadEntries();
-  }, [isHydrated]);
-
-  const loadEntries = async () => {
-    try {
-      setLoading(true);
-      setError('');
-
-      const response = await authFetch('/api/entries');
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Erreur lors du chargement');
-      }
-
-      const data = await response.json();
-      setEntries(data.data || []);
-    } catch (err) {
-      console.error('Load entries error:', err);
-      setError(err instanceof Error ? err.message : 'Erreur inconnue');
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { data, error, isRefreshing, refresh: loadEntries, mutate } = useEntriesResource<Entry>();
+  const entries = data ?? [];
+  const loading = data === undefined && !error;
   // Phone: native share sheet (Instagram, WhatsApp…). Desktop: download.
   const handleExport = async (entry: Entry) => {
     try {
@@ -128,7 +103,7 @@ export default function EntriesList() {
         throw new Error(data.error || 'Erreur lors de la suppression');
       }
 
-      setEntries(entries.filter(e => e.id !== id));
+      mutate((current) => (current ?? []).filter(e => e.id !== id));
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Erreur lors de la suppression');
     } finally {
@@ -151,7 +126,7 @@ export default function EntriesList() {
     );
   }
 
-  if (error) {
+  if (data === undefined) {
     return (
       <div className="bg-white rounded-xl shadow-lg p-8">
         <div className="text-center">
@@ -231,7 +206,10 @@ export default function EntriesList() {
         </div>
       )}
 
-      <h3 className="text-xl sm:text-2xl font-bold text-gray-800">📋 Vos Entrées ({done.length})</h3>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-xl sm:text-2xl font-bold text-gray-800">📋 Vos Entrées ({done.length})</h3>
+        <RefreshIndicator active={isRefreshing} />
+      </div>
       <div className="grid gap-4">
         {(showAll ? done : done.slice(0, 10)).map((entry) => (
           <div

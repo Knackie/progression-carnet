@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { useTheme } from '@/lib/ThemeContext';
-import { authFetch } from '@/lib/authFetch';
+import { useEntriesResource } from '@/lib/useCachedResource';
+import RefreshIndicator from './RefreshIndicator';
 import type { Sport } from '@/lib/types';
 
 interface Entry {
@@ -65,45 +66,28 @@ function buildDays(matches: Entry[]): DayPoint[] {
 
 export default function ProgressionGraph() {
   const { isDark } = useTheme();
-  const [matches, setMatches] = useState<Entry[]>([]);
-  const [sport, setSport] = useState<Sport>('badminton');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [userSport, setUserSport] = useState<Sport | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
     setIsHydrated(true);
   }, []);
 
-  useEffect(() => {
-    if (!isHydrated) return;
-    loadData();
-  }, [isHydrated]);
+  const { data: entries, error, isRefreshing } = useEntriesResource<Entry>();
+  const loading = entries === undefined && !error;
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      setError('');
+  const matches = useMemo(
+    () => (entries ?? []).filter(e => e.status !== 'planned' && e.entry_type === 'match' && e.match_result),
+    [entries]
+  );
 
-      const response = await authFetch('/api/entries');
-      if (!response.ok) throw new Error('Erreur lors du chargement');
-
-      const result = await response.json();
-      const loaded: Entry[] = (result.data || []).filter(
-        (e: Entry) => e.status !== 'planned' && e.entry_type === 'match' && e.match_result
-      );
-      setMatches(loaded);
-
-      // Open on the sport of the latest match
-      const latest = [...loaded].sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (latest) setSport(latest.sport);
-    } catch (err) {
-      console.error('Load data error:', err);
-      setError(err instanceof Error ? err.message : 'Erreur inconnue');
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Open on the sport of the latest match until the user picks one
+  const latestSport = useMemo(
+    () => [...matches].sort((a, b) => b.date.localeCompare(a.date))[0]?.sport,
+    [matches]
+  );
+  const sport: Sport = userSport ?? latestSport ?? 'badminton';
+  const setSport = setUserSport;
 
   const data = buildDays(matches.filter(e => e.sport === sport));
   const hasPoints = sport === 'badminton' && data.some(d => d.points !== null);
@@ -122,7 +106,7 @@ export default function ProgressionGraph() {
     );
   }
 
-  if (error) {
+  if (entries === undefined) {
     return (
       <div className={EMPTY_CARD}>
         <div className="text-center">
@@ -147,7 +131,10 @@ export default function ProgressionGraph() {
 
   return (
     <div className="bg-white rounded-xl shadow-lg p-4 sm:p-8">
-      <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-3">📈 Votre Progression</h3>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-xl sm:text-2xl font-bold text-gray-800">📈 Votre Progression</h3>
+        <RefreshIndicator active={isRefreshing} />
+      </div>
       <div className="flex gap-2 mb-4 sm:mb-6">
         {SPORTS.map(s => (
           <button

@@ -8,6 +8,7 @@ import { EMPTY_SETS, SetInput, matchWinner, parseSets } from '@/lib/badmintonSco
 import SetScoresInput, { DerivedResult } from './SetScoresInput';
 import PointsDeltaInput, { parsePointsDelta } from './PointsDeltaInput';
 import { exampleFor } from '@/lib/sportExamples';
+import TournamentMatchesInput, { TournamentMatch, newTournamentMatch } from './TournamentMatchesInput';
 
 export interface EntryPrefill {
   sport?: Sport;
@@ -22,6 +23,8 @@ interface QuickEntryFormProps {
   prefill?: EntryPrefill | null;
 }
 
+type EntryType = 'match' | 'training' | 'tournament';
+
 const SPORTS: { value: Sport; label: string; emoji: string }[] = [
   { value: 'badminton', label: 'Badminton', emoji: '🏸' },
   { value: 'chess', label: 'Échecs', emoji: '♟️' },
@@ -31,7 +34,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
   // A prefill (from the points calculator) opens the form directly as a badminton match
   const [isOpen, setIsOpen] = useState(!!prefill);
   const [selectedSport, setSelectedSport] = useState<Sport>(prefill?.sport ?? 'badminton');
-  const [entryType, setEntryType] = useState<'match' | 'training'>('match');
+  const [entryType, setEntryType] = useState<EntryType>('match');
   const [date, setDate] = useState(prefill?.date ?? new Date().toISOString().split('T')[0]);
   const [score, setScore] = useState('5');
   const [opponentLevel, setOpponentLevel] = useState('');
@@ -42,71 +45,156 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
   const [strengths, setStrengths] = useState(['', '', '']);
   const [weaknesses, setWeaknesses] = useState(['', '', '']);
   const [axes, setAxes] = useState(['', '', '']);
+
+  const [tournamentName, setTournamentName] = useState('');
+  const [tournamentMatches, setTournamentMatches] = useState<TournamentMatch[]>([newTournamentMatch(1)]);
+  const [nextMatchId, setNextMatchId] = useState(2);
   
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState('');
 
+  const isTournament = entryType === 'tournament';
   const isBadmintonMatch = entryType === 'match' && selectedSport === 'badminton';
   // A finished badminton score decides the result; the menu is only for matches without a score
   const liveSets = parseSets(setInputs);
   const derivedResult = isBadmintonMatch && !liveSets.error ? matchWinner(liveSets.sets) : null;
 
+  const handleSportChange = (sport: Sport) => {
+    setSelectedSport(sport);
+    // Les classements adverses et la "nulle" dépendent du sport
+    setOpponentLevel('');
+    setMatchResult(r => (sport === 'badminton' && r === 'draw' ? 'loss' : r));
+    setTournamentMatches(list =>
+      list.map(m => ({
+        ...m,
+        opponentLevel: '',
+        result: sport === 'badminton' && m.result === 'draw' ? 'loss' : m.result,
+      }))
+    );
+  };
+
+  const updateTournamentMatch = (id: number, changes: Partial<TournamentMatch>) =>
+    setTournamentMatches(list => list.map(m => (m.id === id ? { ...m, ...changes } : m)));
+
+  const addTournamentMatch = () => {
+    setTournamentMatches(list => [...list, newTournamentMatch(nextMatchId)]);
+    setNextMatchId(id => id + 1);
+  };
+
+  const removeTournamentMatch = (id: number) =>
+    setTournamentMatches(list => (list.length > 1 ? list.filter(m => m.id !== id) : list));
+
+  const postEntry = async (payload: Record<string, unknown>) => {
+    const response = await authFetch('/api/entries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || 'Erreur lors de la création');
+    }
+  };
+
+  const submitSingleEntry = async () => {
+    const parsed = isBadmintonMatch ? parseSets(setInputs) : { sets: [], error: null };
+    if (parsed.error) throw new Error(parsed.error);
+
+    await postEntry({
+      sport: selectedSport,
+      date,
+      entry_type: entryType,
+      notes,
+      score: parseInt(score),
+      opponent_level: entryType === 'match' ? opponentLevel : null,
+      match_result: entryType === 'match' ? derivedResult ?? matchResult : null,
+      set_scores: parsed.sets.length ? parsed.sets : null,
+      points_delta: entryType === 'match' ? parsePointsDelta(pointsDelta) : null,
+      strengths: strengths.filter(s => s.trim()),
+      weaknesses: weaknesses.filter(w => w.trim()),
+      improvement_axes: axes.filter(a => a.trim()),
+    });
+
+    setNotes('');
+    setScore('5');
+    setOpponentLevel('');
+    setMatchResult('win');
+    setSetInputs(EMPTY_SETS);
+    setPointsDelta('');
+    setStrengths(['', '', '']);
+    setWeaknesses(['', '', '']);
+    setAxes(['', '', '']);
+    setSuccess('Entrée créée avec succès!');
+  };
+
+  // Chaque match du tournoi devient une entrée "match" : stats et graphiques restent justes.
+  const submitTournament = async () => {
+    const name = tournamentName.trim();
+    if (!name) throw new Error('Donnez un nom au tournoi');
+
+    const badminton = selectedSport === 'badminton';
+    const prepared = tournamentMatches.map((match, i) => {
+      const parsed = badminton ? parseSets(match.sets) : { sets: [], error: null };
+      if (parsed.error) throw new Error(`Match ${i + 1} — ${parsed.error}`);
+      const label = match.round.trim() ? `🏆 ${name} — ${match.round.trim()}` : `🏆 ${name}`;
+      return {
+        id: match.id,
+        payload: {
+          sport: selectedSport,
+          date,
+          entry_type: 'match',
+          notes: match.note.trim() ? `${label}\n${match.note.trim()}` : label,
+          score: parseInt(score),
+          opponent_level: match.opponentLevel,
+          match_result: (badminton ? matchWinner(parsed.sets) : null) ?? match.result,
+          set_scores: parsed.sets.length ? parsed.sets : null,
+          points_delta: parsePointsDelta(match.pointsDelta),
+          strengths: [],
+          weaknesses: [],
+          improvement_axes: [],
+        },
+      };
+    });
+
+    let saved = 0;
+    try {
+      for (const { payload } of prepared) {
+        await postEntry(payload);
+        saved += 1;
+      }
+    } catch (err) {
+      // On retire les matchs déjà enregistrés pour ne pas les dupliquer au nouvel essai
+      const savedIds = new Set(prepared.slice(0, saved).map(p => p.id));
+      setTournamentMatches(list => list.filter(m => !savedIds.has(m.id)));
+      const reason = err instanceof Error ? err.message : 'Erreur inconnue';
+      throw new Error(saved > 0 ? `${saved}/${prepared.length} matchs enregistrés. Échec : ${reason}` : reason);
+    }
+
+    setTournamentName('');
+    setTournamentMatches([newTournamentMatch(nextMatchId)]);
+    setNextMatchId(id => id + 1);
+    setSuccess(`${saved} match${saved > 1 ? 's' : ''} enregistré${saved > 1 ? 's' : ''} !`);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setSuccess(false);
-
-    const parsed = isBadmintonMatch ? parseSets(setInputs) : { sets: [], error: null };
-    if (parsed.error) {
-      setError(parsed.error);
-      return;
-    }
-
+    setSuccess('');
     setLoading(true);
+
     try {
-      const response = await authFetch('/api/entries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sport: selectedSport,
-          date,
-          entry_type: entryType,
-          notes,
-          score: parseInt(score),
-          opponent_level: entryType === 'match' ? opponentLevel : null,
-          match_result: entryType === 'match' ? derivedResult ?? matchResult : null,
-          set_scores: parsed.sets.length ? parsed.sets : null,
-          points_delta: entryType === 'match' ? parsePointsDelta(pointsDelta) : null,
-          strengths: strengths.filter(s => s.trim()),
-          weaknesses: weaknesses.filter(w => w.trim()),
-          improvement_axes: axes.filter(a => a.trim()),
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Erreur lors de la création');
+      if (isTournament) {
+        await submitTournament();
+      } else {
+        await submitSingleEntry();
       }
 
-      setSuccess(true);
-      setNotes('');
-      setScore('5');
-      setOpponentLevel('');
-      setMatchResult('win');
-      setSetInputs(EMPTY_SETS);
-      setPointsDelta('');
-      setStrengths(['', '', '']);
-      setWeaknesses(['', '', '']);
-      setAxes(['', '', '']);
-      
       setTimeout(() => {
         setIsOpen(false);
-        setSuccess(false);
+        setSuccess('');
         if (onEntryCreated) onEntryCreated();
       }, 1500);
-
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur inconnue');
     } finally {
@@ -133,8 +221,10 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-6 flex justify-between items-center sticky top-0 z-10">
           <div>
-            <h3 className="text-3xl font-black">📝 Nouvelle Entrée</h3>
-            <p className="text-blue-100 text-sm mt-1">Enregistrez votre progression</p>
+            <h3 className="text-3xl font-black">{isTournament ? '🏆 Nouveau Tournoi' : '📝 Nouvelle Entrée'}</h3>
+            <p className="text-blue-100 text-sm mt-1">
+              {isTournament ? 'Ajoutez tous vos matchs d’un coup' : 'Enregistrez votre progression'}
+            </p>
           </div>
           <button
             onClick={() => setIsOpen(false)}
@@ -153,7 +243,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
                 <label className="block text-sm font-bold text-blue-900 mb-2">Sport</label>
                 <select
                   value={selectedSport}
-                  onChange={(e) => setSelectedSport(e.target.value as Sport)}
+                  onChange={(e) => handleSportChange(e.target.value as Sport)}
                   className="w-full px-4 py-3 rounded-lg border-2 border-blue-300 bg-white text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
                   {SPORTS.map(s => (
@@ -166,10 +256,11 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
                 <label className="block text-sm font-bold text-blue-900 mb-2">Type</label>
                 <select
                   value={entryType}
-                  onChange={(e) => setEntryType(e.target.value as 'match' | 'training')}
+                  onChange={(e) => setEntryType(e.target.value as EntryType)}
                   className="w-full px-4 py-3 rounded-lg border-2 border-blue-300 bg-white text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
                   <option value="match">🎯 Match</option>
+                  <option value="tournament">🏆 Tournoi (plusieurs matchs)</option>
                   <option value="training">🏋️ Entraînement</option>
                 </select>
               </div>
@@ -184,8 +275,24 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
                 />
               </div>
 
+              {isTournament && (
+                <div>
+                  <label className="block text-sm font-bold text-blue-900 mb-2">Nom du tournoi</label>
+                  <input
+                    type="text"
+                    value={tournamentName}
+                    onChange={(e) => setTournamentName(e.target.value)}
+                    placeholder="Ex : Tournoi de Lyon"
+                    required
+                    className="w-full px-4 py-3 rounded-lg border-2 border-blue-300 bg-white text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block text-sm font-bold text-blue-900 mb-2">Note de la séance</label>
+                <label className="block text-sm font-bold text-blue-900 mb-2">
+                  {isTournament ? 'Note du tournoi' : 'Note de la séance'}
+                </label>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -204,6 +311,17 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
               </div>
             </div>
           </div>
+
+          {/* Tournoi : liste de matchs */}
+          {isTournament && (
+            <TournamentMatchesInput
+              sport={selectedSport}
+              matches={tournamentMatches}
+              onUpdate={updateTournamentMatch}
+              onAdd={addTournamentMatch}
+              onRemove={removeTournamentMatch}
+            />
+          )}
 
           {/* Section 1.5: Match Details (only for matches) */}
           {entryType === 'match' && (
@@ -283,6 +401,8 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
             </div>
           )}
 
+          {!isTournament && (
+          <>
           {/* Section 2: Impressions */}
           <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border-2 border-purple-200">
             <h4 className="text-lg font-bold text-purple-900 mb-4">💭 Impressions</h4>
@@ -357,6 +477,9 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
             </div>
           </div>
 
+          </>
+          )}
+
           {/* Error */}
           {error && (
             <div className="rounded-xl bg-red-100 border-2 border-red-300 p-4 text-red-800 text-sm flex items-start gap-3">
@@ -369,7 +492,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
           {success && (
             <div className="rounded-xl bg-green-100 border-2 border-green-300 p-4 text-green-800 text-sm flex items-start gap-3">
               <span className="text-2xl">✅</span>
-              <span className="font-semibold">Entrée créée avec succès!</span>
+              <span className="font-semibold">{success}</span>
             </div>
           )}
 
@@ -384,6 +507,8 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
                 <span className="animate-spin">⏳</span>
                 Création en cours...
               </span>
+            ) : isTournament ? (
+              `💾 Enregistrer le tournoi (${tournamentMatches.length} match${tournamentMatches.length > 1 ? 's' : ''})`
             ) : (
               '💾 Enregistrer l\'entrée'
             )}

@@ -11,6 +11,7 @@ import Logo from '@/components/Logo';
 import PrepareMatchModal from '@/components/PrepareMatchModal';
 import GoalCard from '@/components/GoalCard';
 import InstallButton from '@/components/InstallButton';
+import { clearCache } from '@/lib/useCachedResource';
 
 const tileClass =
   'bg-white dark:bg-gray-800 rounded-xl shadow-lg dark:shadow-gray-900/50 p-3 sm:p-4 hover:shadow-xl transition flex flex-col items-center text-center gap-1 dark:border dark:border-gray-700';
@@ -76,6 +77,7 @@ export default function DashboardPage() {
   const handleLogout = () => {
     localStorage.removeItem('sb-session');
     localStorage.removeItem('sb-user');
+    clearCache();
     router.push('/auth/login');
   };
 
@@ -132,10 +134,15 @@ export default function DashboardPage() {
               </Link>
               <button
                 onClick={handleLogout}
-                className="px-3 sm:px-6 py-2 rounded-lg bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-semibold transition active:scale-95"
+                className="flex items-center gap-2 px-3 sm:px-5 py-2 rounded-lg bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-semibold transition active:scale-95"
                 title="Déconnexion"
+                aria-label="Se déconnecter"
               >
-                <span className="sm:hidden">⏻</span>
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
                 <span className="hidden sm:inline">Déconnexion</span>
               </button>
             </div>

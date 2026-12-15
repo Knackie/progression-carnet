@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Logo from '@/components/Logo';
-import { authFetch, SessionExpiredError } from '@/lib/authFetch';
+import RefreshIndicator from '@/components/RefreshIndicator';
+import { useEntriesResource } from '@/lib/useCachedResource';
 import { SetScore } from '@/lib/badmintonScore';
 import { rankSeries } from '@/lib/rankings';
 
@@ -68,34 +69,17 @@ function winRate(wins: number, total: number) {
 
 export default function AnalysisPage() {
   const router = useRouter();
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [sport, setSport] = useState<SportFilter>('all');
 
-  const loadEntries = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const response = await authFetch('/api/entries');
-      if (!response.ok) throw new Error('Erreur lors du chargement');
-      const result = await response.json();
-      setEntries((result.data || []).filter((e: { status?: string }) => e.status !== 'planned'));
-    } catch (err) {
-      if (err instanceof SessionExpiredError) {
-        router.replace('/auth/login');
-        return;
-      }
-      setError(err instanceof Error ? err.message : 'Erreur inconnue');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data, error: loadError, isRefreshing, refresh: loadEntries } = useEntriesResource<Entry & { status?: string }>();
+  const entries = useMemo(() => (data ?? []).filter(e => e.status !== 'planned'), [data]);
+  const loading = data === undefined && !loadError;
+  // Une erreur n'efface pas ce qu'on affiche déjà depuis le cache
+  const error = data === undefined ? loadError : '';
 
   useEffect(() => {
-    loadEntries();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!localStorage.getItem('sb-session') || loadError.startsWith('Session expirée')) router.replace('/auth/login');
+  }, [router, loadError]);
 
   const analysis = useMemo(() => {
     const filtered = sport === 'all' ? entries : entries.filter(e => e.sport === sport);
@@ -143,6 +127,7 @@ export default function AnalysisPage() {
             <Logo size={36} showText={false} />
             <span className="truncate">Tableau de bord</span>
           </Link>
+          <RefreshIndicator active={isRefreshing} />
         </div>
 
         <h1 className="text-2xl sm:text-4xl font-bold text-gray-800 mb-4">📊 Analyse</h1>

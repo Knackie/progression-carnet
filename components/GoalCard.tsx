@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { authFetch } from '@/lib/authFetch';
+import { usePlayerProfileResource, useEntriesResource } from '@/lib/useCachedResource';
 import { findBadmintonRank, findElo, rankPath, rankSeries } from '@/lib/rankings';
 import { SetScore } from '@/lib/badmintonScore';
 import { formatPoints } from '@/lib/ffbadPoints';
@@ -44,23 +43,14 @@ const localDate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function GoalCard() {
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [entries, setEntries] = useState<GoalEntry[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const { data: profileData, isRefreshing: refreshingProfile } = usePlayerProfileResource<Profile>();
+  const { data: entriesData, isRefreshing: refreshingEntries } = useEntriesResource<GoalEntry>();
+  const profile = profileData ?? null;
+  const entries = entriesData ?? [];
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const [p, e] = await Promise.all([authFetch('/api/player-profile'), authFetch('/api/entries')]);
-        if (p.ok) setProfile((await p.json()).data);
-        if (e.ok) setEntries((await e.json()).data ?? []);
-      } catch {
-        // The rest of the dashboard already reports session problems
-      } finally {
-        setLoaded(true);
-      }
-    })();
-  }, []);
+  // Affiché dès qu'on a du cache ; sinon on attend la fin du premier chargement
+  const loaded =
+    (profileData !== undefined && entriesData !== undefined) || (!refreshingProfile && !refreshingEntries);
 
   if (!loaded) return null;
 

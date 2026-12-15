@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Logo from '@/components/Logo';
 import PlayerProfile from '@/components/PlayerProfile';
+import RefreshIndicator from '@/components/RefreshIndicator';
 import { PlayerProfile as PlayerProfileType, Sport } from '@/lib/types';
 import { SPORT_LABELS, sportDetails } from '@/lib/sportProfile';
 import { findBadmintonRank, nextBadmintonRank } from '@/lib/rankings';
-import { authFetch, SessionExpiredError } from '@/lib/authFetch';
+import { authFetch } from '@/lib/authFetch';
+import { useCachedResource, usePlayerProfileResource } from '@/lib/useCachedResource';
 
 interface MatchStats {
   total: number;
@@ -22,57 +24,46 @@ interface MatchStats {
   worstScore: number;
 }
 
+function StatChip({ label, value, tone }: { label: string; value: string | number; tone: string }) {
+  return (
+    <div className="flex items-baseline gap-1.5 rounded-lg bg-white border border-gray-200 px-2.5 py-1">
+      <span className={`text-base font-bold ${tone}`}>{value}</span>
+      <span className="text-xs text-gray-500">{label}</span>
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const router = useRouter();
-  const [profile, setProfile] = useState<PlayerProfileType | null>(null);
-  const [stats, setStats] = useState<MatchStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [viewSport, setViewSport] = useState<Sport | null>(null);
 
+  const {
+    data: cachedProfile,
+    error: profileError,
+    isRefreshing: refreshingProfile,
+    mutate: mutateProfile,
+  } = usePlayerProfileResource<PlayerProfileType>();
+  const profile = cachedProfile ?? null;
+  const loading = cachedProfile === undefined && !profileError;
+
   useEffect(() => {
-    const loadProfileAndStats = async () => {
-      try {
-        const profileResponse = await authFetch('/api/player-profile');
-
-        if (profileResponse.ok) {
-          const { data } = await profileResponse.json();
-          setProfile(data);
-        }
-
-        setError('');
-      } catch (err) {
-        if (err instanceof SessionExpiredError) {
-          router.push('/auth/login');
-          return;
-        }
-        console.error('Erreur:', err);
-        setError('Impossible de charger le profil');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadProfileAndStats();
-  }, [router]);
+    if (!localStorage.getItem('sb-session') || profileError.startsWith('Session expirée')) router.push('/auth/login');
+  }, [router, profileError]);
 
   const statsSport = viewSport && profile?.sports?.includes(viewSport) ? viewSport : profile?.sports?.[0];
 
-  useEffect(() => {
-    if (!profile) return;
-    (async () => {
-      try {
-        const res = await authFetch(`/api/entries/stats${statsSport ? `?sport=${statsSport}` : ''}`);
-        if (res.ok) setStats(await res.json());
-      } catch {
-        // Stats are optional on this page
-      }
-    })();
-  }, [profile, statsSport]);
+  const { data: stats, isRefreshing: refreshingStats } = useCachedResource<MatchStats | null>(
+    `stats-${statsSport ?? 'all'}`,
+    async () => {
+      const res = await authFetch(`/api/entries/stats${statsSport ? `?sport=${statsSport}` : ''}`);
+      return res.ok ? res.json() : null;
+    }
+  );
+  const isRefreshing = refreshingProfile || refreshingStats;
 
   const handleProfileSaved = (saved: PlayerProfileType) => {
-    setProfile(saved);
+    mutateProfile(() => saved);
     setIsEditingProfile(false);
   };
 
@@ -140,69 +131,58 @@ export default function ProfilePage() {
             <Logo size={36} showText={false} />
             <span className="truncate">Tableau de bord</span>
           </Link>
-          <button
-            onClick={() => setIsEditingProfile(true)}
-            className="px-4 sm:px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition shrink-0"
-          >
-            ✏️ <span className="hidden sm:inline">Éditer le profil</span>
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <RefreshIndicator active={isRefreshing} />
+            <button
+              onClick={() => setIsEditingProfile(true)}
+              className="px-4 sm:px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition"
+            >
+              ✏️ <span className="hidden sm:inline">Éditer le profil</span>
+            </button>
+          </div>
         </div>
 
         {/* Profile Card */}
-        <div className="bg-white rounded-3xl p-8 shadow-xl border-2 border-purple-200 mb-8">
+        <div className="bg-white rounded-3xl p-5 sm:p-6 shadow-xl border-2 border-purple-200 mb-6">
           {/* Infos principales */}
-          <div className="flex flex-col md:flex-row gap-8 mb-8 pb-8 border-b-2 border-purple-100">
-            {/* Nom & Sport */}
-            <div className="flex-1">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="text-7xl">{sportEmoji}</div>
-                <div>
-                  <h1 className="text-4xl font-bold text-gray-800">
-                    {profile.first_name} {profile.last_name}
-                  </h1>
-                  <p className="text-xl text-purple-600 font-semibold">{sportLabel}</p>
-                </div>
+          <div className="mb-5 pb-5 border-b-2 border-purple-100">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="text-4xl">{sportEmoji}</div>
+              <div className="min-w-0">
+                <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 truncate">
+                  {profile.first_name} {profile.last_name}
+                </h1>
+                <p className="text-base text-purple-600 font-semibold">
+                  {sportLabel}
+                  {profile.age ? ` · ${profile.age} ans` : ''}
+                </p>
               </div>
-              {profile.age && (
-                <p className="text-gray-600 mb-2">
-                  <span className="font-semibold">Âge:</span> {profile.age} ans
-                </p>
-              )}
-              {profile.bio && (
-                <p className="text-gray-700 italic mt-4 p-3 bg-purple-50 rounded-lg border-l-4 border-purple-400">
-                  "{profile.bio}"
-                </p>
-              )}
             </div>
+            {profile.bio && (
+              <p className="text-sm text-gray-700 italic px-3 py-2 bg-purple-50 rounded-lg border-l-4 border-purple-400">
+                "{profile.bio}"
+              </p>
+            )}
 
-            {/* Stats rapides */}
             {stats && (
-              <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl p-6 border-2 border-blue-200 md:w-80">
-                <h3 className="text-lg font-bold text-blue-900 mb-4">📊 Statistiques Rapides</h3>
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Matchs joués</span>
-                    <span className="font-bold text-2xl text-blue-600">{stats.total}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Victoires</span>
-                    <span className="font-bold text-2xl text-green-600">{stats.wins}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Win Rate</span>
-                    <span className="font-bold text-2xl text-purple-600">{stats.winRate}%</span>
-                  </div>
-                  <div className="flex justify-between items-center pt-3 border-t border-blue-200">
-                    <span className="text-gray-600">Score moyen</span>
-                    <span className="font-bold text-xl text-orange-600">{stats.averageScore.toFixed(1)}/10</span>
-                  </div>
+              <div className="mt-4">
+                <h3 className="text-sm font-bold text-blue-900 mb-2">📊 Statistiques</h3>
+                <div className="flex flex-wrap gap-2">
+                  <StatChip label="matchs" value={stats.total} tone="text-blue-600" />
+                  <StatChip label="victoires" value={stats.wins} tone="text-green-600" />
+                  <StatChip label="défaites" value={stats.losses} tone="text-red-600" />
+                  {stats.draws > 0 && <StatChip label="nulles" value={stats.draws} tone="text-orange-600" />}
+                  <StatChip label="win rate" value={`${stats.winRate}%`} tone="text-purple-600" />
+                  <StatChip label="note moy." value={`${stats.averageScore.toFixed(1)}/10`} tone="text-orange-600" />
+                  <StatChip label="meilleure" value={stats.bestScore} tone="text-emerald-600" />
+                  <StatChip label="pire" value={stats.worstScore} tone="text-pink-600" />
                 </div>
               </div>
             )}
           </div>
 
           {sports.length > 1 && (
-            <div className="flex gap-2 mb-8">
+            <div className="flex gap-2 mb-4">
               {sports.map(s => (
                 <button
                   key={s}
@@ -218,157 +198,92 @@ export default function ProfilePage() {
           )}
 
           {/* Infos carrière */}
-          <div className="grid md:grid-cols-2 gap-8 mb-8">
+          <div className="grid sm:grid-cols-2 gap-3 mb-4">
             {details.playing_style && (
-              <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-2xl p-6 border-2 border-indigo-200">
-                <h3 className="text-lg font-bold text-indigo-900 mb-3">🎮 Style de Jeu</h3>
-                <p className="text-indigo-800 text-lg">{details.playing_style}</p>
+              <div className="bg-indigo-50 rounded-xl p-3 border border-indigo-200">
+                <h3 className="text-sm font-bold text-indigo-900 mb-1">🎮 Style de Jeu</h3>
+                <p className="text-indigo-800 text-sm">{details.playing_style}</p>
               </div>
             )}
             {details.season_objective && (
-              <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-2xl p-6 border-2 border-amber-200">
-                <h3 className="text-lg font-bold text-amber-900 mb-3">🎯 Objectif de Saison</h3>
-                <p className="text-amber-800 text-lg">{details.season_objective}</p>
+              <div className="bg-amber-50 rounded-xl p-3 border border-amber-200">
+                <h3 className="text-sm font-bold text-amber-900 mb-1">🎯 Objectif de Saison</h3>
+                <p className="text-amber-800 text-sm">{details.season_objective}</p>
               </div>
             )}
           </div>
 
-          {/* Points Forts */}
-          {details.key_strengths && details.key_strengths.length > 0 && (
-            <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-2xl p-6 border-2 border-green-200 mb-6">
-              <h3 className="text-lg font-bold text-green-900 mb-4">💪 3 Points Forts</h3>
-              <div className="grid md:grid-cols-3 gap-4">
-                {details.key_strengths.map((strength, i) => (
-                  <div
-                    key={i}
-                    className="bg-white rounded-xl p-4 border-2 border-green-300 shadow-sm hover:shadow-md transition"
-                  >
-                    <div className="text-2xl font-bold text-green-600 mb-2">#{i + 1}</div>
-                    <p className="text-green-900 font-semibold">{strength}</p>
-                  </div>
-                ))}
+          <div className="grid md:grid-cols-3 gap-3">
+            {details.key_strengths && details.key_strengths.length > 0 && (
+              <div className="bg-green-50 rounded-xl p-3 border border-green-200">
+                <h3 className="text-sm font-bold text-green-900 mb-1.5">💪 Points Forts</h3>
+                <ul className="space-y-1 text-sm text-green-800">
+                  {details.key_strengths.map((s, i) => (
+                    <li key={i}>✓ {s}</li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          )}
-
-          {/* Points Faibles */}
-          {details.key_weaknesses && details.key_weaknesses.length > 0 && (
-            <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-2xl p-6 border-2 border-red-200 mb-6">
-              <h3 className="text-lg font-bold text-red-900 mb-4">⚠️ 3 Points Faibles</h3>
-              <div className="grid md:grid-cols-3 gap-4">
-                {details.key_weaknesses.map((weakness, i) => (
-                  <div
-                    key={i}
-                    className="bg-white rounded-xl p-4 border-2 border-red-300 shadow-sm hover:shadow-md transition"
-                  >
-                    <div className="text-2xl font-bold text-red-600 mb-2">#{i + 1}</div>
-                    <p className="text-red-900 font-semibold">{weakness}</p>
-                  </div>
-                ))}
+            )}
+            {details.key_weaknesses && details.key_weaknesses.length > 0 && (
+              <div className="bg-red-50 rounded-xl p-3 border border-red-200">
+                <h3 className="text-sm font-bold text-red-900 mb-1.5">⚠️ Points Faibles</h3>
+                <ul className="space-y-1 text-sm text-red-800">
+                  {details.key_weaknesses.map((w, i) => (
+                    <li key={i}>✗ {w}</li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          )}
-
-          {/* Axes de Progression */}
-          {details.improvement_focus && details.improvement_focus.length > 0 && (
-            <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-2xl p-6 border-2 border-yellow-200 mb-6">
-              <h3 className="text-lg font-bold text-yellow-900 mb-4">🎯 3 Axes de Progression</h3>
-              <div className="grid md:grid-cols-3 gap-4">
-                {details.improvement_focus.map((axis, i) => (
-                  <div
-                    key={i}
-                    className="bg-white rounded-xl p-4 border-2 border-yellow-300 shadow-sm hover:shadow-md transition"
-                  >
-                    <div className="text-2xl font-bold text-yellow-600 mb-2">#{i + 1}</div>
-                    <p className="text-yellow-900 font-semibold">{axis}</p>
-                  </div>
-                ))}
+            )}
+            {details.improvement_focus && details.improvement_focus.length > 0 && (
+              <div className="bg-yellow-50 rounded-xl p-3 border border-yellow-200">
+                <h3 className="text-sm font-bold text-yellow-900 mb-1.5">🎯 Axes de Progression</h3>
+                <ul className="space-y-1 text-sm text-yellow-800">
+                  {details.improvement_focus.map((a, i) => (
+                    <li key={i}>→ {a}</li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          )}
-
-          {/* Stats détaillées */}
-          {stats && (
-            <div className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-2xl p-6 border-2 border-slate-200">
-              <h3 className="text-lg font-bold text-slate-900 mb-4">📈 Statistiques Détaillées</h3>
-              <div className="grid md:grid-cols-4 gap-4">
-                <div className="bg-white rounded-xl p-4 text-center border-2 border-blue-200">
-                  <div className="text-3xl font-bold text-blue-600">{stats.total}</div>
-                  <p className="text-gray-600 text-sm mt-1">Matchs joués</p>
-                </div>
-                <div className="bg-white rounded-xl p-4 text-center border-2 border-green-200">
-                  <div className="text-3xl font-bold text-green-600">{stats.wins}</div>
-                  <p className="text-gray-600 text-sm mt-1">Victoires</p>
-                </div>
-                <div className="bg-white rounded-xl p-4 text-center border-2 border-red-200">
-                  <div className="text-3xl font-bold text-red-600">{stats.losses}</div>
-                  <p className="text-gray-600 text-sm mt-1">Défaites</p>
-                </div>
-                {stats.draws > 0 && (
-                  <div className="bg-white rounded-xl p-4 text-center border-2 border-orange-200">
-                    <div className="text-3xl font-bold text-orange-600">{stats.draws}</div>
-                    <p className="text-gray-600 text-sm mt-1">Nuls</p>
-                  </div>
-                )}
-                <div className="bg-white rounded-xl p-4 text-center border-2 border-purple-200">
-                  <div className="text-3xl font-bold text-purple-600">{stats.bestScore}</div>
-                  <p className="text-gray-600 text-sm mt-1">Meilleur score</p>
-                </div>
-                <div className="bg-white rounded-xl p-4 text-center border-2 border-pink-200">
-                  <div className="text-3xl font-bold text-pink-600">{stats.worstScore}</div>
-                  <p className="text-gray-600 text-sm mt-1">Pire score</p>
-                </div>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Classement */}
-        <div className="bg-gradient-to-r from-yellow-400 via-orange-400 to-red-400 rounded-3xl p-8 shadow-xl text-white text-center mb-8">
-          <div className="text-6xl mb-4">🏆</div>
-          <h2 className="text-3xl font-bold mb-2">{activeSport === 'chess' ? 'Votre Elo' : 'Votre Classement'}</h2>
-          {activeSport === 'chess' ? (
-            profile.chess_current_ranking ? (
-              <>
-                <div className="text-5xl font-bold mb-4">{profile.chess_current_ranking}</div>
-                {profile.chess_target_ranking && (
-                  <p className="text-xl font-semibold">
-                    Objectif : <span className="font-black">{profile.chess_target_ranking}</span>
+        <div className="bg-gradient-to-r from-yellow-400 via-orange-400 to-red-400 rounded-2xl px-5 py-4 shadow-lg text-white mb-6">
+          <div className="flex items-center gap-4">
+            <div className="text-4xl">🏆</div>
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold opacity-90">{activeSport === 'chess' ? 'Votre Elo' : 'Votre Classement'}</h2>
+              {activeSport === 'chess' ? (
+                profile.chess_current_ranking ? (
+                  <p className="text-lg font-semibold">
+                    <span className="text-3xl font-bold mr-2">{profile.chess_current_ranking}</span>
+                    {profile.chess_target_ranking && (
+                      <>Objectif : <span className="font-black">{profile.chess_target_ranking}</span></>
+                    )}
                   </p>
-                )}
-              </>
-            ) : (
-              <>
-                <div className="text-5xl font-bold mb-4">-</div>
-                <p className="text-lg opacity-90">Renseignez votre Elo dans votre profil.</p>
-              </>
-            )
-          ) : profile.current_ranking ? (
-            <>
-              <div className="text-5xl font-bold mb-4">{profile.current_ranking}</div>
-              {nextRank && (
-                <p className="text-xl font-semibold">
-                  Prochain palier : <span className="font-black">{nextRank}</span>
-                  {targetRank && targetRank !== nextRank && (
-                    <> · Objectif : <span className="font-black">{targetRank}</span></>
+                ) : (
+                  <p className="text-sm opacity-90">Renseignez votre Elo dans votre profil.</p>
+                )
+              ) : profile.current_ranking ? (
+                <p className="text-lg font-semibold">
+                  <span className="text-3xl font-bold mr-2">{profile.current_ranking}</span>
+                  {nextRank && (
+                    <>
+                      Prochain palier : <span className="font-black">{nextRank}</span>
+                      {targetRank && targetRank !== nextRank && (
+                        <> · Objectif : <span className="font-black">{targetRank}</span></>
+                      )}
+                    </>
                   )}
                 </p>
+              ) : (
+                <p className="text-sm opacity-90">Renseignez votre classement dans votre profil.</p>
               )}
-            </>
-          ) : (
-            <>
-              <div className="text-5xl font-bold mb-4">-</div>
-              <p className="text-lg opacity-90">Renseignez votre classement dans votre profil.</p>
-            </>
-          )}
-          {details.season_objective && (
-            <p className="text-lg opacity-90 mt-2">🎯 {details.season_objective}</p>
-          )}
-          {sports.length < 2 && stats && stats.total > 0 && (
-            <p className="text-lg opacity-90 mt-4">
-              Forme : <span className="font-bold">{stats.winRate}%</span> de victoires sur <span className="font-bold">{stats.total}</span> matchs
-            </p>
-          )}
+              {details.season_objective && (
+                <p className="text-sm opacity-90 mt-1">🎯 {details.season_objective}</p>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 

@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import GoogleButton from '@/components/GoogleButton';
 
 export default function SignUpForm() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -29,8 +31,12 @@ export default function SignUpForm() {
         console.error('SignUp failed:', data);
         setError(data.error || 'Une erreur est survenue');
         setLoading(false);
+      } else if (data.session && data.user) {
+        // Pas de confirmation par email : on connecte directement l'utilisateur
+        localStorage.setItem('sb-session', JSON.stringify(data.session));
+        localStorage.setItem('sb-user', JSON.stringify(data.user));
+        router.replace('/dashboard');
       } else {
-        console.log('SignUp success:', data);
         setSuccess(true);
         setLoading(false);
       }
@@ -43,14 +49,23 @@ export default function SignUpForm() {
 
   if (success) {
     return (
-      <div className="rounded-xl bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 p-5">
-        <div className="flex gap-3">
-          <span className="text-2xl">✅</span>
-          <div>
-            <p className="font-semibold text-green-800">Inscription réussie !</p>
-            <p className="text-green-700 text-sm mt-1">Vérifiez votre email pour confirmer votre compte et vous connecter.</p>
+      <div className="space-y-4">
+        <div className="rounded-xl bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 p-5">
+          <div className="flex gap-3">
+            <span className="text-2xl">📬</span>
+            <div>
+              <p className="font-semibold text-green-800">Plus qu'une étape !</p>
+              <p className="text-green-700 text-sm mt-1">
+                Un email de confirmation a été envoyé à <strong>{email}</strong>. Cliquez sur le lien qu'il contient :
+                vous serez connecté automatiquement.
+              </p>
+              <p className="text-green-700 text-xs mt-2">Rien reçu ? Regardez dans les spams.</p>
+            </div>
           </div>
         </div>
+        <Link href="/auth/login" className="block text-center font-bold text-blue-600 hover:text-blue-700 hover:underline">
+          Aller à la connexion
+        </Link>
       </div>
     );
   }
