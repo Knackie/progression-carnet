@@ -43,7 +43,7 @@ export default function TournamentMatchesInput({ sport, matches, onUpdate, onAdd
   const badminton = sport === 'badminton';
 
   return (
-    <div className="bg-gradient-to-br from-yellow-50 to-amber-100 rounded-xl p-6 border-2 border-amber-200">
+    <div className="bg-gradient-to-br from-yellow-50 to-amber-100 rounded-xl p-3 sm:p-6 border-2 border-amber-200">
       <h4 className="text-lg font-bold text-amber-900 mb-4">🏆 Matchs du tournoi ({matches.length})</h4>
 
       <div className="space-y-4">
@@ -52,7 +52,7 @@ export default function TournamentMatchesInput({ sport, matches, onUpdate, onAdd
           const derived = badminton && !parsed.error ? matchWinner(parsed.sets) : null;
 
           return (
-            <div key={match.id} className="bg-white rounded-lg border-2 border-amber-300 p-4 space-y-3">
+            <div key={match.id} className="bg-white rounded-lg border-2 border-amber-300 p-3 sm:p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-amber-900">Match {index + 1}</span>
                 {matches.length > 1 && (

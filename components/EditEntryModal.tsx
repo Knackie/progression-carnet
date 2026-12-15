@@ -156,12 +156,12 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-2 sm:p-4">
+      <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-6 flex justify-between items-center sticky top-0 z-10">
+        <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-4 py-3 sm:px-8 sm:py-6 flex justify-between items-center gap-3 sticky top-0 z-10">
           <div>
-            <h3 className="text-3xl font-black">{isPlanned ? '✅ Bilan du match' : '✏️ Éditer l\'Entrée'}</h3>
+            <h3 className="text-xl sm:text-3xl font-black">{isPlanned ? '✅ Bilan du match' : '✏️ Éditer l\'Entrée'}</h3>
             <p className="text-blue-100 text-sm mt-1">Mettez à jour votre entrée</p>
           </div>
           <button
@@ -172,7 +172,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-8 space-y-6">
+        <form onSubmit={handleSubmit} className="p-3 sm:p-8 space-y-4 sm:space-y-6">
           {error && (
             <div className="bg-red-100 border-2 border-red-300 rounded-lg p-4 text-red-700 font-semibold">
               ❌ {error}
@@ -180,9 +180,9 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
           )}
 
           {/* Section 1: Basics */}
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border-2 border-blue-200">
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 sm:p-6 border-2 border-blue-200">
             <h4 className="text-lg font-bold text-blue-900 mb-4">🎯 Infos de Base</h4>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-bold text-blue-900 mb-2">Sport</label>
                 <select
@@ -237,7 +237,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
 
           {/* Match Details */}
           {entryType === 'match' && (
-            <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border-2 border-green-200">
+            <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 sm:p-6 border-2 border-green-200">
               <h4 className="text-lg font-bold text-green-900 mb-4">👥 Détails du Match</h4>
               <div>
                 <label className="block text-sm font-bold text-green-900 mb-2">Classement de l'Adversaire</label>
@@ -269,7 +269,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
 
           {/* Match Result */}
           {entryType === 'match' && (
-            <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-6 border-2 border-orange-200">
+            <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-4 sm:p-6 border-2 border-orange-200">
               <h4 className="text-lg font-bold text-orange-900 mb-4">🏆 Résultat du Match</h4>
               {isBadmintonMatch && (
                 <div className="mb-4">
@@ -311,7 +311,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
 
           {/* Pre-match plan and goal review */}
           {entryType === 'match' && (isPlanned || gamePlan || goals.length > 0 || opponentName) && (
-            <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-6 border-2 border-indigo-200 space-y-4">
+            <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-4 sm:p-6 border-2 border-indigo-200 space-y-4">
               <h4 className="text-lg font-bold text-indigo-900">📋 Préparation</h4>
               <div>
                 <label className="block text-sm font-bold text-indigo-900 mb-2">Adversaire</label>
@@ -366,7 +366,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
           )}
 
           {/* Impressions */}
-          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border-2 border-purple-200">
+          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-4 sm:p-6 border-2 border-purple-200">
             <h4 className="text-lg font-bold text-purple-900 mb-4">💭 Impressions</h4>
             <textarea
               value={notes}
@@ -377,7 +377,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
           </div>
 
           {/* Strengths */}
-          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border-2 border-green-200">
+          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 sm:p-6 border-2 border-green-200">
             <h4 className="text-lg font-bold text-green-900 mb-4">💪 3 Points Forts</h4>
             <div className="space-y-3">
               {strengths.map((strength, i) => (
@@ -398,7 +398,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
           </div>
 
           {/* Weaknesses */}
-          <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-xl p-6 border-2 border-red-200">
+          <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-xl p-4 sm:p-6 border-2 border-red-200">
             <h4 className="text-lg font-bold text-red-900 mb-4">⚠️ 3 Points Faibles</h4>
             <div className="space-y-3">
               {weaknesses.map((weakness, i) => (
@@ -419,7 +419,7 @@ export default function EditEntryModal({ entry, isOpen, onClose, onSave }: EditE
           </div>
 
           {/* Improvement Axes */}
-          <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-xl p-6 border-2 border-yellow-200">
+          <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-xl p-4 sm:p-6 border-2 border-yellow-200">
             <h4 className="text-lg font-bold text-yellow-900 mb-4">🎯 3 Axes de Progression</h4>
             <div className="space-y-3">
               {axes.map((axis, i) => (

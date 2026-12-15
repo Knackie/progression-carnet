@@ -216,12 +216,12 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-2 sm:p-4">
+      <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[94vh] sm:max-h-[90vh] overflow-y-auto overflow-x-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-6 flex justify-between items-center sticky top-0 z-10">
+        <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-4 py-3 sm:px-8 sm:py-6 flex justify-between items-center gap-3 sticky top-0 z-10">
           <div>
-            <h3 className="text-3xl font-black">{isTournament ? '🏆 Nouveau Tournoi' : '📝 Nouvelle Entrée'}</h3>
+            <h3 className="text-xl sm:text-3xl font-black">{isTournament ? '🏆 Nouveau Tournoi' : '📝 Nouvelle Entrée'}</h3>
             <p className="text-blue-100 text-sm mt-1">
               {isTournament ? 'Ajoutez tous vos matchs d’un coup' : 'Enregistrez votre progression'}
             </p>
@@ -234,11 +234,11 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-8 space-y-6">
+        <form onSubmit={handleSubmit} className="p-3 sm:p-8 space-y-4 sm:space-y-6">
           {/* Section 1: Basics */}
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border-2 border-blue-200">
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 sm:p-6 border-2 border-blue-200">
             <h4 className="text-lg font-bold text-blue-900 mb-4">🎯 Infos de Base</h4>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-bold text-blue-900 mb-2">Sport</label>
                 <select
@@ -271,7 +271,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-4 py-3 rounded-lg border-2 border-blue-300 bg-white text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full min-w-0 max-w-full appearance-none px-4 py-3 rounded-lg border-2 border-blue-300 bg-white text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
 
@@ -325,7 +325,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
 
           {/* Section 1.5: Match Details (only for matches) */}
           {entryType === 'match' && (
-            <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border-2 border-green-200">
+            <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 sm:p-6 border-2 border-green-200">
               <h4 className="text-lg font-bold text-green-900 mb-4">👥 Détails du Match</h4>
               <div>
                 <label className="block text-sm font-bold text-green-900 mb-2">Classement de l'Adversaire</label>
@@ -353,7 +353,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
 
           {/* Section 1.6: Match Result (only for matches) */}
           {entryType === 'match' && (
-            <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-6 border-2 border-orange-200">
+            <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-4 sm:p-6 border-2 border-orange-200">
               <h4 className="text-lg font-bold text-orange-900 mb-4">🏆 Résultat du Match</h4>
               {isBadmintonMatch && (
                 <div className="mb-4">
@@ -404,7 +404,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
           {!isTournament && (
           <>
           {/* Section 2: Impressions */}
-          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border-2 border-purple-200">
+          <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-4 sm:p-6 border-2 border-purple-200">
             <h4 className="text-lg font-bold text-purple-900 mb-4">💭 Impressions</h4>
             <textarea
               value={notes}
@@ -415,7 +415,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
           </div>
 
           {/* Section 3: Forces */}
-          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border-2 border-green-200">
+          <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 sm:p-6 border-2 border-green-200">
             <h4 className="text-lg font-bold text-green-900 mb-4">💪 3 Points Forts</h4>
             <div className="space-y-3">
               {strengths.map((strength, i) => (
@@ -436,7 +436,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
           </div>
 
           {/* Section 4: Faiblesses */}
-          <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-xl p-6 border-2 border-red-200">
+          <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-xl p-4 sm:p-6 border-2 border-red-200">
             <h4 className="text-lg font-bold text-red-900 mb-4">⚠️ 3 Points Faibles</h4>
             <div className="space-y-3">
               {weaknesses.map((weakness, i) => (
@@ -457,7 +457,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
           </div>
 
           {/* Section 5: Axes */}
-          <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl p-6 border-2 border-amber-200">
+          <div className="bg-gradient-to-br from-amber-50 to-amber-100 rounded-xl p-4 sm:p-6 border-2 border-amber-200">
             <h4 className="text-lg font-bold text-amber-900 mb-4">🎯 3 Axes de Progression</h4>
             <div className="space-y-3">
               {axes.map((axe, i) => (
