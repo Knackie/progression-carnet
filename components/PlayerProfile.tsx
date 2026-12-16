@@ -5,7 +5,8 @@ import { Sport, PlayerProfile as SavedProfile } from '@/lib/types';
 import { authFetch } from '@/lib/authFetch';
 import { padToThree } from '@/lib/form';
 import { exampleForSports, playStyleExample, seasonGoalExample } from '@/lib/sportExamples';
-import { BADMINTON_RANKS, CHESS_ELO_SUGGESTIONS } from '@/lib/rankings';
+import { BADMINTON_RANKS, CHESS_ELO_SUGGESTIONS, findBadmintonRank, rankPath } from '@/lib/rankings';
+import { pointValue, pointsReferenceDate } from '@/lib/rankProgress';
 import { SPORT_LABELS, SportDetails, sportDetails } from '@/lib/sportProfile';
 import { DISCIPLINE_LABELS, Discipline, DisciplineRanking, disciplineRanking, hasRanking } from '@/lib/disciplines';
 import DisciplinePicker from './DisciplinePicker';
@@ -31,7 +32,8 @@ interface PlayerProfileData {
   chess_target_ranking?: string;
   badminton_current_points?: number | string | null;
   badminton_target_points?: number | string | null;
-  badminton_rankings?: Partial<Record<'double' | 'mixte', DisciplineRanking>> | null;
+  badminton_rankings?: Partial<Record<Discipline, DisciplineRanking>> | null;
+  updated_at?: string;
   chess_profile?: SportDetails;
   key_strengths?: string[];
   key_weaknesses?: string[];
@@ -93,7 +95,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
   const [rankDiscipline, setRankDiscipline] = useState<Discipline>('simple');
   const suggestions = useSuggestionLists(activeSport, isEditing);
   const ranking = disciplineRanking(formData, rankDiscipline);
-  const setRanking = (field: keyof DisciplineRanking, value: string) =>
+  const setRanking = (field: 'current_ranking' | 'target_ranking' | 'current_points' | 'target_points', value: string) =>
     setFormData(prev => {
       if (rankDiscipline === 'simple') {
         const legacy = {
@@ -108,21 +110,53 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
       return { ...prev, badminton_rankings: { ...rankings, [rankDiscipline]: { ...rankings[rankDiscipline], [field]: value } } };
     });
 
+  const setThreshold = (rank: string, value: string) =>
+    setFormData(prev => {
+      const rankings = prev.badminton_rankings ?? {};
+      const existing = rankings[rankDiscipline] ?? {};
+      return {
+        ...prev,
+        badminton_rankings: {
+          ...rankings,
+          [rankDiscipline]: { ...existing, rank_thresholds: { ...existing.rank_thresholds, [rank]: value } },
+        },
+      };
+    });
+
   const buildRankings = () => {
     const toNumber = (v: unknown) => {
       const text = String(v ?? '').trim().replace(',', '.');
       return text !== '' && !Number.isNaN(Number(text)) ? Number(text) : undefined;
     };
     const out: NonNullable<PlayerProfileData['badminton_rankings']> = {};
-    for (const d of ['double', 'mixte'] as const) {
+    for (const d of ['simple', 'double', 'mixte'] as const) {
       const r = formData.badminton_rankings?.[d];
+      const current = disciplineRanking(formData, d);
+      const saved = disciplineRanking(profile, d);
+      const currentPoints = pointValue(current.current_points);
+      const savedPoints = pointValue(saved.current_points);
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const thresholds = Object.fromEntries(
+        Object.entries(r?.rank_thresholds ?? {})
+          .filter(([, value]) => pointValue(value) !== null)
+          .map(([rank, value]) => [rank, pointValue(value)!])
+      );
+      const profileDate = profile?.updated_at ? new Date(profile.updated_at) : null;
+      const profileDay = profileDate
+        ? `${profileDate.getFullYear()}-${String(profileDate.getMonth() + 1).padStart(2, '0')}-${String(profileDate.getDate()).padStart(2, '0')}`
+        : null;
       const cleaned: DisciplineRanking = {
-        current_ranking: r?.current_ranking?.trim().toUpperCase() || undefined,
-        target_ranking: r?.target_ranking?.trim().toUpperCase() || undefined,
-        current_points: toNumber(r?.current_points),
-        target_points: toNumber(r?.target_points),
+        ...(d === 'simple' ? {} : {
+          current_ranking: r?.current_ranking?.trim().toUpperCase() || undefined,
+          target_ranking: r?.target_ranking?.trim().toUpperCase() || undefined,
+          current_points: toNumber(r?.current_points),
+          target_points: toNumber(r?.target_points),
+        }),
+        points_since: pointsReferenceDate(currentPoints, savedPoints, saved.points_since, profileDay, today),
+        rank_thresholds: Object.keys(thresholds).length ? thresholds : undefined,
       };
-      if (hasRanking(cleaned)) out[d] = cleaned;
+      if (hasRanking(cleaned) || cleaned.points_since) out[d] = cleaned;
     }
     // Omitted when empty (works before the column exists), null to clear a saved one
     return Object.keys(out).length ? out : profile?.badminton_rankings ? null : undefined;
@@ -208,6 +242,24 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    for (const d of ['simple', 'double', 'mixte'] as const) {
+      const r = disciplineRanking(formData, d);
+      const values = { ...r.rank_thresholds };
+      const current = findBadmintonRank(r.current_ranking);
+      const target = findBadmintonRank(r.target_ranking);
+      if (target && String(r.target_points ?? '').trim()) values[target] = r.target_points!;
+      let previous = -Infinity;
+      for (const rank of current && target ? rankPath(current, target).slice(1) : []) {
+        const raw = values[rank];
+        if (raw == null || String(raw).trim() === '') continue;
+        const value = pointValue(raw);
+        if (value === null || value < 0 || value <= previous) {
+          setError(`Vérifiez les seuils en ${DISCIPLINE_LABELS[d].toLowerCase()} : ils doivent être positifs et croître avec les classements.`);
+          return;
+        }
+        previous = value;
+      }
+    }
     setSaving(true);
     setError('');
 
@@ -480,8 +532,34 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
                 />
               </div>
               <p className="sm:col-span-2 text-xs text-indigo-800">
-                Cote et seuil du classement visé : à lire sur Poona / Badnet (la FFBaD les change chaque saison).
+                Cote et seuils : à vérifier et actualiser selon votre tableau sur{' '}
+                <a href="https://myffbad.fr/seuils-de-classement" target="_blank" rel="noopener noreferrer" className="underline font-semibold">MyFFBaD</a>.
+                La cote saisie sert de référence : seuls les matchs datés après son enregistrement sont ajoutés à la courbe.
               </p>
+              {(() => {
+                const current = findBadmintonRank(ranking.current_ranking);
+                const target = findBadmintonRank(ranking.target_ranking);
+                const intermediate = current && target ? rankPath(current, target).slice(1, -1) : [];
+                return intermediate.length > 0 ? (
+                  <div className="sm:col-span-2">
+                    <p className="text-sm font-bold text-indigo-900 mb-2">Paliers intermédiaires (facultatifs)</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {intermediate.map(rank => (
+                        <label key={rank} className="text-sm font-semibold text-indigo-900">
+                          {rank} · points
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={ranking.rank_thresholds?.[rank] ?? ''}
+                            onChange={e => setThreshold(rank, e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border-2 border-indigo-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ) : null;
+              })()}
               <datalist id="badminton-ranks">
                 {BADMINTON_RANKS.map(rank => (
                   <option key={rank} value={rank} />

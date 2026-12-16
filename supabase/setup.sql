@@ -73,8 +73,8 @@ ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS chess_target_ranking VARCHA
 ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badminton_current_points NUMERIC(8,2);
 ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badminton_target_points NUMERIC(8,2);
 ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS chess_profile JSONB;
--- Classements en double et en mixte (le simple reste dans current_ranking, target_ranking…) :
--- {"double": {"current_ranking": "P10", "target_ranking": "P9", "current_points": 120, "target_points": 200}, "mixte": {...}}
+-- Classements en double et mixte ; paliers et date de référence pour les trois disciplines.
+-- Le classement et les points en simple restent dans current_ranking, badminton_current_points…
 ALTER TABLE player_profiles ADD COLUMN IF NOT EXISTS badminton_rankings JSONB;
 
 UPDATE player_profiles

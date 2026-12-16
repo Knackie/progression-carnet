@@ -25,6 +25,8 @@ export interface DisciplineRanking {
   target_ranking?: string | null;
   current_points?: number | string | null;
   target_points?: number | string | null;
+  points_since?: string | null;
+  rank_thresholds?: Record<string, number | string>;
 }
 
 interface RankingProfile {
@@ -32,7 +34,7 @@ interface RankingProfile {
   target_ranking?: string | null;
   badminton_current_points?: number | string | null;
   badminton_target_points?: number | string | null;
-  badminton_rankings?: Partial<Record<'double' | 'mixte', DisciplineRanking>> | null;
+  badminton_rankings?: Partial<Record<Discipline, DisciplineRanking>> | null;
   season_objective?: string | null;
 }
 
@@ -41,6 +43,7 @@ export function disciplineRanking(profile: RankingProfile | null | undefined, di
   if (!profile) return {};
   if (discipline === 'simple') {
     return {
+      ...profile.badminton_rankings?.simple,
       current_ranking: profile.current_ranking,
       target_ranking: profile.target_ranking,
       current_points: profile.badminton_current_points,
@@ -51,4 +54,4 @@ export function disciplineRanking(profile: RankingProfile | null | undefined, di
 }
 
 export const hasRanking = (r: DisciplineRanking) =>
-  !!(r.current_ranking?.trim() || r.target_ranking?.trim() || `${r.current_points ?? ''}`.trim() || `${r.target_points ?? ''}`.trim());
+  !!(r.current_ranking?.trim() || r.target_ranking?.trim() || `${r.current_points ?? ''}`.trim() || `${r.target_points ?? ''}`.trim() || Object.keys(r.rank_thresholds ?? {}).length);

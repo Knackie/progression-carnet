@@ -7,6 +7,7 @@ import { SetScore } from '@/lib/badmintonScore';
 import { formatPoints } from '@/lib/ffbadPoints';
 import { useTheme } from '@/lib/ThemeContext';
 import { DISCIPLINES, DISCIPLINE_LABELS, Discipline, DisciplineRanking, disciplineRanking, entryDiscipline } from '@/lib/disciplines';
+import { pointValue, pointsCurve, rankProgress } from '@/lib/rankProgress';
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 const shortDate = (date: string) =>
@@ -29,7 +30,7 @@ interface Profile {
   updated_at?: string | null;
   badminton_current_points?: number | string | null;
   badminton_target_points?: number | string | null;
-  badminton_rankings?: Partial<Record<'double' | 'mixte', DisciplineRanking>> | null;
+  badminton_rankings?: Partial<Record<Discipline, DisciplineRanking>> | null;
   sports?: string[];
   current_ranking?: string | null;
   target_ranking?: string | null;
@@ -62,8 +63,6 @@ export default function GoalCard() {
   const monthPrefix = today.slice(0, 7);
   const monthName = new Date().toLocaleDateString('fr-FR', { month: 'long' });
 
-  const num = (v: number | string | null | undefined) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
-
   // Un objectif par discipline (simple, double, mixte) : chacune a son classement et ses points
   const badmintonGoals = DISCIPLINES.map(({ value }) => {
     const r = disciplineRanking(profile, value);
@@ -74,8 +73,10 @@ export default function GoalCard() {
       current,
       target,
       path: current && target ? rankPath(current, target) : [],
-      pointsCurrent: num(r.current_points),
-      pointsTarget: num(r.target_points),
+      pointsCurrent: pointValue(r.current_points),
+      pointsTarget: pointValue(r.target_points),
+      since: r.points_since ?? (profile?.updated_at ? localDate(new Date(profile.updated_at)) : null),
+      thresholds: r.rank_thresholds ?? {},
     };
   });
   const activeGoals = badmintonGoals.filter(g => g.path.length > 0);
@@ -130,12 +131,13 @@ export default function GoalCard() {
             disciplineLabel={activeGoals.length > 1 || goal.discipline !== 'simple' ? DISCIPLINE_LABELS[goal.discipline] : null}
             month={done.filter(e => ofDiscipline(e) && e.date.startsWith(monthPrefix))}
             monthName={monthName}
+            thresholds={goal.thresholds}
             points={
-              goal.pointsCurrent != null && goal.pointsTarget != null && goal.pointsTarget > goal.pointsCurrent
+              goal.pointsCurrent != null
                 ? {
                     current: goal.pointsCurrent,
                     target: goal.pointsTarget,
-                    since,
+                    since: goal.since,
                     today,
                     games: done.filter(e => ofDiscipline(e) && e.entry_type === 'match'),
                   }
@@ -206,7 +208,7 @@ function weaknessLine(month: GoalEntry[]) {
 
 interface PointsGoal {
   current: number;
-  target: number;
+  target: number | null;
   since: string | null;
   today: string;
   games: GoalEntry[];
@@ -218,6 +220,7 @@ function BadmintonGoal({
   disciplineLabel,
   month,
   monthName,
+  thresholds,
   points,
 }: {
   path: string[];
@@ -225,6 +228,7 @@ function BadmintonGoal({
   disciplineLabel: string | null;
   month: GoalEntry[];
   monthName: string;
+  thresholds: Record<string, number | string>;
   points: PointsGoal | null;
 }) {
   const current = path[0];
@@ -237,6 +241,17 @@ function BadmintonGoal({
   const setsWon = sets.filter(([me, opp]) => me > opp).length;
   const withPoints = matches.filter(e => e.points_delta != null);
   const monthPoints = withPoints.reduce((sum, e) => sum + (e.points_delta ?? 0), 0);
+  const estimated = points ? pointsCurve(points.current, points.since, points.today, points.games).estimated : null;
+  const numericThresholds = Object.fromEntries(
+    Object.entries(thresholds).flatMap(([rank, value]) => {
+      const parsed = pointValue(value);
+      return parsed === null ? [] : [[rank, parsed]];
+    })
+  );
+  if (points?.target != null) numericThresholds[target] = points.target;
+  const stages = rankProgress(path, numericThresholds, estimated ?? -Infinity);
+  const reachedRank = [...stages].reverse().find(stage => stage.reached)?.rank ?? current;
+  const remaining = path.length - 1 - path.indexOf(reachedRank);
 
   return (
     <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6">
@@ -245,35 +260,55 @@ function BadmintonGoal({
           🎯 Objectif {target}
           {disciplineLabel && <span className="text-base font-semibold text-purple-600"> · {disciplineLabel}</span>}
         </h3>
-        <span className="text-sm text-gray-500">{path.length - 1} palier{path.length > 2 ? 's' : ''} à franchir</span>
+        <span className="text-sm text-gray-500">{remaining} palier{remaining !== 1 ? 's' : ''} à franchir</span>
       </div>
 
       <div className="flex items-center gap-1 mb-5" aria-label={`Progression de ${current} vers ${target}`}>
-        {path.map((rank, i) => (
+        {stages.map(({ rank, reached, threshold }, i) => (
           <div key={rank} className="flex-1 flex flex-col items-center gap-1 min-w-0">
             <div
               className={`h-2 w-full rounded-full ${
-                i === 0 ? 'bg-gradient-to-r from-blue-600 to-purple-600' : 'bg-gray-200 dark:bg-gray-700'
+                reached ? 'bg-gradient-to-r from-blue-600 to-purple-600' : 'bg-gray-200 dark:bg-gray-700'
               }`}
             />
             <span
               className={`text-[11px] sm:text-xs font-bold ${
-                i === 0 ? 'text-purple-600' : i === path.length - 1 ? 'text-gray-800' : 'text-gray-400'
+                reached ? 'text-purple-600' : i === path.length - 1 ? 'text-gray-800' : 'text-gray-400'
               }`}
             >
               {rank}
             </span>
+            {threshold !== undefined && <span className="text-[10px] text-gray-500">{threshold} pts</span>}
           </div>
         ))}
       </div>
 
       {points ? (
-        <ProgressCurve
-          icon="🏸"
-          unit="pts"
-          {...points}
-          hint="Renseignez les points gagnés ou perdus sur vos matchs pour voir la courbe avancer vers le seuil."
-        />
+        <>
+          <p className="text-sm text-gray-600 mb-2">
+            {reachedRank === current ? (
+              <>Classement du profil : <strong>{current}</strong>.</>
+            ) : (
+              <>Palier estimé atteint : <strong>au moins {reachedRank}</strong>.</>
+            )}{' '}
+            Les seuils sont saisis dans votre profil ;
+            vérifiez votre classement officiel sur MyFFBaD.
+          </p>
+          {points.target != null ? (
+            <ProgressCurve
+              icon="🏸"
+              unit="pts"
+              {...points}
+              target={points.target}
+              thresholds={numericThresholds}
+              hint="Renseignez les points gagnés ou perdus sur vos matchs pour voir la courbe avancer vers le seuil."
+            />
+          ) : (
+            <p className="text-xs text-gray-500 mb-4">
+              Ajoutez les points de l&apos;objectif dans le profil pour afficher la courbe.
+            </p>
+          )}
+        </>
       ) : (
         <p className="text-xs text-gray-500 mb-4">
           Ajoutez vos points actuels et ceux du classement visé dans le profil pour afficher la courbe de progression.
@@ -372,6 +407,7 @@ function ProgressCurve({
   today,
   games,
   hint,
+  thresholds,
 }: {
   icon: string;
   unit: string;
@@ -381,28 +417,15 @@ function ProgressCurve({
   today: string;
   games: GoalEntry[];
   hint: string;
+  thresholds?: Record<string, number>;
 }) {
   const { isDark } = useTheme();
   const round = (n: number) => Math.round(n * 100) / 100;
-  const deltaByDay = new Map<string, number>();
-  games.forEach(g => {
-    if (g.points_delta == null || (since && g.date <= since)) return;
-    deltaByDay.set(g.date, (deltaByDay.get(g.date) ?? 0) + g.points_delta);
-  });
-  let value = current;
-  const curve: { label: string; value: number }[] = [{ label: shortDate(since ?? today), value }];
-  [...deltaByDay.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .forEach(([date, delta]) => {
-      value = round(value + delta);
-      curve.push({ label: shortDate(date), value });
-    });
-  if (deltaByDay.size > 0 && !deltaByDay.has(today)) curve.push({ label: shortDate(today), value });
-  const estimated = value;
+  const { curve, estimated, hasDeltas } = pointsCurve(current, since, today, games);
   const span = Math.max(Math.abs(target - current), 10);
   const pad = span * 0.1;
   const low = Math.min(...curve.map(p => p.value), target) - pad;
-  const high = Math.max(estimated, target) + pad;
+  const high = Math.max(...curve.map(p => p.value), target) + pad;
   const axisColor = isDark ? '#9ca3af' : '#6b7280';
 
   return (
@@ -419,14 +442,17 @@ function ProgressCurve({
       <ResponsiveContainer width="100%" height={180}>
         <LineChart data={curve} margin={{ top: 10, right: 16, left: -10, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#374151' : '#e5e7eb'} />
-          <XAxis dataKey="label" stroke={axisColor} style={{ fontSize: '11px' }} />
+          <XAxis dataKey="date" tickFormatter={shortDate} stroke={axisColor} style={{ fontSize: '11px' }} />
           <YAxis domain={[Math.floor(low), Math.ceil(high)]} allowDecimals={false} stroke={axisColor} style={{ fontSize: '11px' }} width={45} />
           <Tooltip formatter={v => [`${v} ${unit}`, unit]} />
           <ReferenceLine y={target} stroke="#16a34a" strokeDasharray="5 5" label={{ value: 'Objectif', fill: '#16a34a', fontSize: 11, position: 'insideTopLeft' }} />
+          {Object.entries(thresholds ?? {}).filter(([, value]) => value !== target && value >= low && value <= high).map(([rank, value]) => (
+            <ReferenceLine key={rank} y={value} stroke="#a78bfa" strokeDasharray="3 3" label={{ value: rank, fill: '#7c3aed', fontSize: 11, position: 'insideTopLeft' }} />
+          ))}
           <Line type="monotone" dataKey="value" stroke="#7c3aed" strokeWidth={2} dot={{ fill: '#7c3aed', r: 4 }} />
         </LineChart>
       </ResponsiveContainer>
-      {deltaByDay.size === 0 && <p className="text-xs text-gray-500">{hint}</p>}
+      {!hasDeltas && <p className="text-xs text-gray-500">{hint}</p>}
       <div className="mb-4" />
     </>
   );
