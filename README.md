@@ -34,7 +34,6 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Recharts · Supabase (
 ## Déploiement
 
 Chaque push sur `main` est déployé automatiquement sur Vercel. Les deux variables d'environnement ci-dessus doivent être définies dans le projet Vercel.
-Les fonctions Vercel utilisent la région `iad1` : MyFFBaD ne répond pas depuis la région `cdg1`.
 
 ## Structure
 
