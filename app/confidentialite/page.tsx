@@ -53,8 +53,8 @@ export default function PrivacyPage() {
                 au nécessaire et évitez les données sensibles ou les détails privés sur d’autres personnes.
               </p>
               <p className="mt-3">
-                Si vous utilisez l’import BadNet, votre numéro de licence sert à retrouver vos résultats publics
-                et n’est pas enregistré dans le carnet. Les matchs que vous choisissez d’ajouter peuvent contenir
+                Si vous utilisez l’import BadNet, votre nom ou votre numéro de licence sert à retrouver vos résultats publics ;
+                la recherche elle-même n’est pas enregistrée dans le carnet. Les matchs que vous choisissez d’ajouter peuvent contenir
                 les noms de vos adversaires publiés par BadNet.
               </p>
               <p className="mt-3">

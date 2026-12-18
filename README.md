@@ -8,7 +8,7 @@ Journal de progression pour le badminton et les échecs : après chaque match ou
 
 - Connexion par email (Supabase Auth)
 - Entrées match / entraînement, modifiables et supprimables
-- Import des matchs BadNet : fournir le lien public du tournoi et sa licence, puis sélectionner les matchs à ajouter ; les forfaits et scores ou dates non reconnus sont ignorés et signalés
+- Import des matchs BadNet (mêmes données qu'eBad) : fournir le lien public ou le message partagé du tournoi et son nom ou sa licence, puis sélectionner les matchs à ajouter ; les forfaits et scores ou dates non reconnus sont ignorés et signalés
   - Pour activer l'import sur une base existante, exécuter la mise à jour de `progression_entries` et l'index BadNet dans [supabase/setup.sql](./supabase/setup.sql).
 - Pour les matchs : note sur 10, résultat (victoire / défaite, + nulle aux échecs) et classement de l'adversaire (NC, P12 → N1 au badminton)
 - Graphique de progression et page d'analyse (points récurrents, taux de victoire)

@@ -10,6 +10,13 @@ export interface BadnetMatch {
   sets: [number, number][];
 }
 
+interface BadnetPlayer {
+  id: string;
+  action: string;
+  name: string;
+  club: string;
+}
+
 export function parseBadnetEvent(html: string) {
   const $ = load(html);
   const name = $('h1').first().text().trim();
@@ -24,19 +31,40 @@ export function parseBadnetEvent(html: string) {
   return { name, start: dates.startDate, end: dates.endDate };
 }
 
-export function parseBadnetPlayer(html: string, licence: string) {
+function normalizeName(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter(Boolean);
+}
+
+export function parseBadnetPlayers(html: string, query: string, byLicence: boolean): BadnetPlayer[] {
   const $ = load(html);
-  const rows = $('tr').filter((_, row) => $(row).find('td[data-label="Licence"]').text().trim() === licence);
-  if (rows.length === 0) throw new Error('Licence introuvable parmi les inscrits à ce tournoi.');
-  if (rows.length !== 1) throw new Error('Plusieurs inscriptions correspondent à cette licence.');
-  const link = rows.first().find('td[data-label="Nom"] a[data-regi_id]').first();
-  const id = link.attr('data-regi_id');
-  const action = link.attr('data-ic_a');
-  const name = rows.first().find('td[data-label="Nom"]').clone().find('a').remove().end().text().trim();
-  if (!id || !/^\d+$/.test(id) || !action || !/^[a-f0-9]{32}$/.test(action) || !name) {
-    throw new Error('La fiche joueur BadNet est invalide.');
-  }
-  return { id, action, name };
+  const search = normalizeName(query);
+  if (!byLicence && !search.some(part => part.length >= 2)) return [];
+  const players: BadnetPlayer[] = [];
+  $('tr').each((_, row) => {
+    const nameCell = $(row).find('td[data-label="Nom"]');
+    const name = nameCell.clone().find('a').remove().end().text().trim().replace(/\s+/g, ' ');
+    const words = normalizeName(name);
+    const matches = byLicence
+      ? $(row).find('td[data-label="Licence"]').text().trim() === query
+      : search.every(part => words.some(word => word.startsWith(part)));
+    if (!matches) return;
+    const link = nameCell.find('a[data-regi_id]').first();
+    const id = link.attr('data-regi_id');
+    const action = link.attr('data-ic_a');
+    if (!id || !/^\d+$/.test(id) || !action || !/^[a-f0-9]{32}$/.test(action) || !name) {
+      throw new Error('La fiche joueur BadNet est invalide.');
+    }
+    players.push({ id, action, name, club: $(row).find('td[data-label="Club"]').text().trim().replace(/\s+/g, ' ') });
+  });
+  return players;
+}
+
+export function parseBadnetPlayer(html: string, licence: string) {
+  const players = parseBadnetPlayers(html, licence, true);
+  if (players.length === 0) throw new Error('Licence introuvable parmi les inscrits à ce tournoi.');
+  if (players.length !== 1) throw new Error('Plusieurs inscriptions correspondent à cette licence.');
+  return players[0];
 }
 
 function dateForDay(start: string, end: string, day: string): string | null {

@@ -19,9 +19,16 @@ interface SearchResult {
   imported: string[];
 }
 
+interface PlayerCandidate {
+  id: string;
+  name: string;
+  club: string;
+}
+
 export default function BadnetImport({ onClose, onImported }: Props) {
   const [url, setUrl] = useState('');
-  const [licence, setLicence] = useState('');
+  const [playerQuery, setPlayerQuery] = useState('');
+  const [players, setPlayers] = useState<PlayerCandidate[] | null>(null);
   const [result, setResult] = useState<SearchResult | null>(null);
   const [imported, setImported] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -29,27 +36,27 @@ export default function BadnetImport({ onClose, onImported }: Props) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  const search = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const event = badnetEventId(url);
-    if (!event || !/^\d{8}$/.test(licence.trim())) {
-      setError('Saisissez un lien de tournoi BadNet et une licence à 8 chiffres.');
-      return;
-    }
+  const loadPlayersOrMatches = async (event: string, query: string, playerId?: string) => {
     setBusy(true);
     setError('');
     setMessage('');
     setResult(null);
     try {
+      const identity = /^\d{8}$/.test(query) ? { licence: query } : { name: query, ...(playerId ? { playerId } : {}) };
       const badnetResponse = await authFetch('/api/badnet', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event, licence: licence.trim() }),
+        body: JSON.stringify({ event, ...identity }),
       });
       const data = await badnetResponse.json();
       if (!badnetResponse.ok) throw new Error(data.error || 'Erreur de chargement BadNet.');
+      if ('players' in data) {
+        setPlayers(data.players);
+        return;
+      }
       const found: SearchResult = data;
       const ids = new Set(found.imported);
+      setPlayers(null);
       setImported(ids);
       setSelected(new Set(found.matches.filter(match => !ids.has(match.id)).map(match => match.id)));
       setResult(found);
@@ -58,6 +65,18 @@ export default function BadnetImport({ onClose, onImported }: Props) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const search = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const event = badnetEventId(url);
+    const query = playerQuery.trim();
+    if (!event || (!/^\d{8}$/.test(query) && !/[\p{L}]{2}/u.test(query.normalize('NFC')))) {
+      setError('Saisissez un lien de tournoi BadNet et un nom ou une licence à 8 chiffres.');
+      return;
+    }
+    setPlayers(null);
+    await loadPlayersOrMatches(event, query);
   };
 
   const importMatches = async () => {
@@ -113,22 +132,42 @@ export default function BadnetImport({ onClose, onImported }: Props) {
         </div>
         <form onSubmit={search} className="space-y-3">
           <label className="block text-sm font-bold text-gray-700 dark:text-gray-200">
-            Lien du tournoi BadNet
-            <input value={url} onChange={e => setUrl(e.target.value)} type="url" required disabled={busy}
-              placeholder="https://badnet.fr/tournoi/public?eventid=..."
+            Lien ou message partagé depuis eBad
+            <input value={url} onChange={e => { setUrl(e.target.value); setPlayers(null); setResult(null); }} type="text" required disabled={busy}
+              placeholder="Collez le lien ou le message du tournoi"
               className="mt-1 w-full rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-gray-900" />
           </label>
           <label className="block text-sm font-bold text-gray-700 dark:text-gray-200">
-            Numéro de licence
-            <input value={licence} onChange={e => setLicence(e.target.value)} inputMode="numeric" pattern="[0-9]{8}" required disabled={busy}
-              placeholder="8 chiffres" className="mt-1 w-full rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-gray-900" />
+            Nom et prénom ou numéro de licence
+            <input value={playerQuery} onChange={e => { setPlayerQuery(e.target.value); setPlayers(null); setResult(null); }} maxLength={100} required disabled={busy}
+              placeholder="Ex. Dupont Camille ou licence à 8 chiffres" className="mt-1 w-full rounded-lg border-2 border-gray-300 bg-white px-3 py-2 text-gray-900" />
           </label>
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            Collez le message partagé depuis eBad, ou retrouvez votre tournoi sur{' '}
+            <a href="https://badnet.fr/" target="_blank" rel="noopener noreferrer" className="underline">BadNet</a>
+            {' '}et copiez son lien ici. Aucun mot de passe BadNet n’est nécessaire.
+          </p>
           <button type="submit" disabled={busy} className="rounded-lg bg-indigo-600 px-4 py-2 font-bold text-white disabled:opacity-50">
             {busy ? 'Chargement...' : 'Charger les matchs'}
           </button>
         </form>
         {error && <p role="alert" className="mt-4 rounded-lg bg-red-100 p-3 text-red-800">{error}</p>}
         {message && <p role="status" className="mt-4 rounded-lg bg-green-100 p-3 text-green-800">{message}</p>}
+        {players && (
+          <div className="mt-5 space-y-2">
+            <p className="font-bold text-gray-900 dark:text-white">Choisissez votre fiche :</p>
+            {players.map(player => (
+              <button key={player.id} type="button" disabled={busy}
+                onClick={() => {
+                  const event = badnetEventId(url);
+                  if (event) void loadPlayersOrMatches(event, playerQuery.trim(), player.id);
+                }}
+                className="block w-full rounded-lg border border-gray-300 p-3 text-left text-gray-900 hover:bg-gray-100 disabled:opacity-50 dark:text-white dark:hover:bg-gray-700">
+                <strong>{player.name}</strong>{player.club && <span> · {player.club}</span>}
+              </button>
+            ))}
+          </div>
+        )}
         {result && (
           <div className="mt-5 space-y-3">
             <p className="font-bold text-gray-900 dark:text-white">{result.tournament} · {result.player}</p>

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { load } from 'cheerio';
 import { NextRequest, NextResponse } from 'next/server';
-import { parseBadnetEvent, parseBadnetMatches, parseBadnetPlayer } from '@/lib/badnet';
+import { parseBadnetEvent, parseBadnetMatches, parseBadnetPlayer, parseBadnetPlayers } from '@/lib/badnet';
 
 const BASE = 'https://badnet.fr';
 
@@ -12,12 +12,21 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 });
   }
-  if (!input || typeof input !== 'object' || !('event' in input) || !('licence' in input)
+  if (!input || typeof input !== 'object' || !('event' in input)
     || typeof input.event !== 'string' || !/^\d{1,10}$/.test(input.event)
-    || typeof input.licence !== 'string' || !/^\d{8}$/.test(input.licence)) {
-    return NextResponse.json({ error: 'Lien BadNet ou numéro de licence invalide.' }, { status: 400 });
+    || !('licence' in input) && !('name' in input)) {
+    return NextResponse.json({ error: 'Lien BadNet ou recherche joueur invalide.' }, { status: 400 });
   }
-  const { event, licence } = input;
+  const { event } = input;
+  const licence = 'licence' in input ? input.licence : undefined;
+  const name = 'name' in input ? input.name : undefined;
+  const playerId = 'playerId' in input ? input.playerId : undefined;
+  const validLicence = typeof licence === 'string' && /^\d{8}$/.test(licence);
+  const validName = typeof name === 'string' && name.trim().length <= 100 && /[\p{L}]{2}/u.test(name.normalize('NFC'));
+  if (validLicence === validName || (licence !== undefined && !validLicence) || (name !== undefined && !validName)
+    || (playerId !== undefined && (!validName || typeof playerId !== 'string' || !/^\d{1,20}$/.test(playerId)))) {
+    return NextResponse.json({ error: 'Saisissez un nom ou une licence à 8 chiffres.' }, { status: 400 });
+  }
   const auth = request.headers.get('Authorization');
   if (!auth?.startsWith('Bearer ')) return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 });
   const token = auth.slice(7);
@@ -76,7 +85,22 @@ export async function POST(request: NextRequest) {
     const $ = load(registrationHtml);
     const allAction = $('button').filter((_, button) => $(button).text().trim() === 'Toutes').first().attr('data-ic_a');
     if (!validAction(allAction)) throw new Error('Liste des inscriptions BadNet indisponible.');
-    const player = parseBadnetPlayer(await post(allAction), licence);
+    const playerHtml = await post(allAction);
+    let player;
+    if (validLicence && typeof licence === 'string') {
+      player = parseBadnetPlayer(playerHtml, licence);
+    } else if (typeof name === 'string') {
+      const players = parseBadnetPlayers(playerHtml, name.trim(), false);
+      if (players.length === 0) return NextResponse.json({ error: 'Aucun joueur trouvé parmi les inscrits à ce tournoi.' }, { status: 404 });
+      if (players.length > 30) return NextResponse.json({ error: 'Trop de joueurs trouvés. Précisez le nom et le prénom.' }, { status: 400 });
+      if (playerId === undefined) {
+        return NextResponse.json({ players: players.map(({ id, name: playerName, club }) => ({ id, name: playerName, club })) });
+      }
+      player = players.find(candidate => candidate.id === playerId);
+      if (!player) return NextResponse.json({ error: 'Ce joueur ne correspond plus à la recherche. Recommencez.' }, { status: 400 });
+    } else {
+      throw new Error('Recherche joueur invalide.');
+    }
     const resultsHtml = await post(player.action, { regi_id: player.id, dialog: '1' });
     const results = parseBadnetMatches(resultsHtml, player.id, tournament.start, tournament.end);
     if (results.matches.length > 500) throw new Error('Trop de matchs pour vérifier les doublons.');
