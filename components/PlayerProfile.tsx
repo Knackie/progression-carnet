@@ -129,7 +129,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
       };
     });
 
-  const applyThresholds = (thresholds: Thresholds) => {
+  const applyThresholds = (thresholds: Thresholds, source: 'myffbad' | 'badmania') => {
     setFormData(prev => {
       const rankings = { ...prev.badminton_rankings };
       for (const discipline of ['simple', 'double', 'mixte'] as const) {
@@ -138,6 +138,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
         rankings[discipline] = {
           ...rankings[discipline],
           rank_thresholds: thresholds[discipline],
+          threshold_source: source === 'badmania' ? 'badmania' : undefined,
           ...(discipline !== 'simple' && target && thresholds[discipline][target] != null
             ? { target_points: thresholds[discipline][target] }
             : {}),
@@ -152,7 +153,9 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
           : {}),
       };
     });
-    setThresholdMessage('Seuils actualisés pour les trois disciplines. Enregistrez le profil pour les conserver.');
+    setThresholdMessage(source === 'badmania'
+      ? 'MyFFBaD indisponible : seuils approximatifs Badmania chargés, susceptibles de différer ou de ne pas être à jour. Enregistrez le profil pour les conserver.'
+      : 'Seuils MyFFBaD actualisés pour les trois disciplines. Enregistrez le profil pour les conserver.');
   };
 
   const updateThresholds = async () => {
@@ -165,9 +168,11 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
     setError('');
     try {
       const response = await fetch(`/api/badminton-thresholds?category=${thresholdCategory}`, { cache: 'no-store' });
-      const data: { thresholds?: Thresholds; error?: string } = await response.json();
-      if (!response.ok || !data.thresholds) throw new Error(data.error || 'Seuils MyFFBaD indisponibles.');
-      applyThresholds(data.thresholds);
+      const data: { thresholds?: Thresholds; source?: string; error?: string } = await response.json();
+      if (!response.ok || !data.thresholds || (data.source !== 'myffbad' && data.source !== 'badmania')) {
+        throw new Error(data.error || 'Seuils indisponibles ou réponse invalide.');
+      }
+      applyThresholds(data.thresholds, data.source);
     } catch (err) {
       setError(`${err instanceof Error ? err.message : 'Erreur lors de la récupération des seuils.'} Vous pouvez importer le tableau copié ci-dessous.`);
       setPasteThresholds(true);
@@ -184,7 +189,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
       return;
     }
     try {
-      applyThresholds(parseCopiedThresholds(thresholdText, BADMINTON_RANKS.filter(rank => rank !== 'NC')));
+      applyThresholds(parseCopiedThresholds(thresholdText, BADMINTON_RANKS.filter(rank => rank !== 'NC')), 'myffbad');
       setThresholdText('');
       setPasteThresholds(false);
     } catch (err) {
@@ -224,6 +229,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
         }),
         points_since: pointsReferenceDate(currentPoints, savedPoints, saved.points_since, profileDay, today),
         rank_thresholds: Object.keys(thresholds).length ? thresholds : undefined,
+        threshold_source: Object.keys(thresholds).length ? r?.threshold_source : undefined,
       };
       if (hasRanking(cleaned) || cleaned.points_since) out[d] = cleaned;
     }
@@ -627,7 +633,10 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
                     {loadingThresholds ? 'Chargement...' : 'Mettre à jour les seuils'}
                   </button>
                 </div>
-                <p className="text-xs text-indigo-800">Actualise les seuils des trois disciplines et les points des objectifs reconnus, sans modifier votre cote.</p>
+                <p className="text-xs text-indigo-800">Actualise les seuils des trois disciplines et les points des objectifs reconnus, sans modifier votre cote. Si MyFFBaD est indisponible, les valeurs Badmania sont approximatives et peuvent ne pas être à jour.</p>
+                {ranking.threshold_source === 'badmania' && (
+                  <p className="text-xs font-semibold text-amber-800">Seuils approximatifs Badmania : vérifiez leur actualité et les seuils officiels sur MyFFBaD.</p>
+                )}
                 <button type="button" onClick={() => setPasteThresholds(open => !open)}
                   aria-expanded={pasteThresholds} className="text-sm font-semibold text-indigo-700 underline">
                   Importer le tableau MyFFBaD par copier-coller

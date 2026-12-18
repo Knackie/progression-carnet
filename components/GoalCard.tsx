@@ -77,6 +77,7 @@ export default function GoalCard() {
       pointsTarget: pointValue(r.target_points),
       since: r.points_since ?? (profile?.updated_at ? localDate(new Date(profile.updated_at)) : null),
       thresholds: r.rank_thresholds ?? {},
+      thresholdSource: r.threshold_source,
     };
   });
   const activeGoals = badmintonGoals.filter(g => g.path.length > 0);
@@ -132,6 +133,7 @@ export default function GoalCard() {
             month={done.filter(e => ofDiscipline(e) && e.date.startsWith(monthPrefix))}
             monthName={monthName}
             thresholds={goal.thresholds}
+            thresholdSource={goal.thresholdSource}
             points={
               goal.pointsCurrent != null
                 ? {
@@ -221,6 +223,7 @@ function BadmintonGoal({
   month,
   monthName,
   thresholds,
+  thresholdSource,
   points,
 }: {
   path: string[];
@@ -229,6 +232,7 @@ function BadmintonGoal({
   month: GoalEntry[];
   monthName: string;
   thresholds: Record<string, number | string>;
+  thresholdSource?: 'badmania';
   points: PointsGoal | null;
 }) {
   const current = path[0];
@@ -283,6 +287,9 @@ function BadmintonGoal({
         ))}
       </div>
 
+      {thresholdSource === 'badmania' && (
+        <p className="text-xs text-amber-700 mb-3">Seuils approximatifs Badmania, susceptibles de différer des seuils officiels ou de ne pas être à jour.</p>
+      )}
       {points ? (
         <>
           <p className="text-sm text-gray-600 mb-2">

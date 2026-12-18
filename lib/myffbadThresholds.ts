@@ -1,7 +1,7 @@
 export type ThresholdCategory = 'men' | 'women';
 export type Thresholds = Record<'simple' | 'double' | 'mixte', Record<string, number>>;
 
-function validateThresholds(result: Thresholds, ranks: string[]): Thresholds {
+export function validateThresholds(result: Thresholds, ranks: string[]): Thresholds {
   for (const discipline of ['simple', 'double', 'mixte'] as const) {
     for (let i = 0; i < ranks.length; i++) {
       const value = result[discipline][ranks[i]];

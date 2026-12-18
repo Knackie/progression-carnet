@@ -27,6 +27,7 @@ export interface DisciplineRanking {
   target_points?: number | string | null;
   points_since?: string | null;
   rank_thresholds?: Record<string, number | string>;
+  threshold_source?: 'badmania';
 }
 
 interface RankingProfile {

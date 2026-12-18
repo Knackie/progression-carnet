@@ -15,6 +15,7 @@ Journal de progression pour le badminton et les échecs : après chaque match ou
 - Graphique de progression et page d'analyse (points récurrents, taux de victoire)
 - Profil joueur avec classement actuel et prochain palier
 - Paliers badminton par discipline : dans le profil, choisir la catégorie MyFFBaD puis utiliser « Mettre à jour les seuils » et enregistrer ; la cote reste à saisir et la courbe est une estimation, pas un classement officiel
+  - Si MyFFBaD est indisponible, la mise à jour utilise les valeurs approximatives publiées par Badmania, qui peuvent différer des seuils officiels ou ne pas être à jour.
   - Si la mise à jour automatique échoue, copier le tableau complet de la même catégorie sur MyFFBaD et utiliser « Importer le tableau MyFFBaD par copier-coller », puis enregistrer le profil.
 - Mode sombre
 - [Politique de confidentialité](./app/confidentialite/page.tsx), notamment pour les noms d'adversaires
