@@ -7,6 +7,9 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { sport, date, entry_type, notes, score, opponent_level, match_result, strengths, weaknesses, improvement_axes } = body;
+    if (body.badnet_match_id != null && (typeof body.badnet_match_id !== 'string' || !/^\d{1,20}$/.test(body.badnet_match_id) || sport !== 'badminton' || entry_type !== 'match')) {
+      return NextResponse.json({ error: 'Identifiant de match BadNet invalide.' }, { status: 400 });
+    }
     const { sets: set_scores, error: setsError } = validateSetScores(body.set_scores);
     const { fields: prep, error: prepError } = prepFields(body, false);
     if (setsError || prepError) {
@@ -59,6 +62,7 @@ export async function POST(request: NextRequest) {
           match_result: match_result || null,
           // Only sent when filled, so saving still works before the column is created
           ...(set_scores ? { set_scores } : {}),
+          ...(body.badnet_match_id ? { badnet_match_id: body.badnet_match_id } : {}),
           ...prep,
           strengths: strengths || [],
           weaknesses: weaknesses || [],
@@ -71,6 +75,9 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Insert error:', error);
+      if (error.code === '23505' && body.badnet_match_id && error.message.includes('progression_entries_user_badnet_match_idx')) {
+        return NextResponse.json({ error: 'Ce match BadNet a déjà été importé.' }, { status: 409 });
+      }
       return NextResponse.json(
         { error: error.message },
         { status: 400 }

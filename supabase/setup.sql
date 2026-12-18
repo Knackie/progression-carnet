@@ -41,6 +41,10 @@ ALTER TABLE progression_entries ADD COLUMN IF NOT EXISTS points_delta INTEGER;
 -- Badminton : simple, double ou mixte (vide = simple)
 ALTER TABLE progression_entries ADD COLUMN IF NOT EXISTS discipline VARCHAR(10)
   CHECK (discipline IN ('simple', 'double', 'mixte'));
+-- Identifiant du match public BadNet, unique pour chaque utilisateur.
+ALTER TABLE progression_entries ADD COLUMN IF NOT EXISTS badnet_match_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS progression_entries_user_badnet_match_idx
+  ON progression_entries(user_id, badnet_match_id) WHERE badnet_match_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS progression_entries_user_id_idx ON progression_entries(user_id);
 CREATE INDEX IF NOT EXISTS progression_entries_user_sport_date_idx ON progression_entries(user_id, sport, date DESC);

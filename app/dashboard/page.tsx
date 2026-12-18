@@ -12,6 +12,7 @@ import PrepareMatchModal from '@/components/PrepareMatchModal';
 import GoalCard from '@/components/GoalCard';
 import InstallButton from '@/components/InstallButton';
 import Greeting from '@/components/Greeting';
+import BadnetImport from '@/components/BadnetImport';
 import { clearCache } from '@/lib/useCachedResource';
 
 const tileClass =
@@ -25,6 +26,7 @@ export default function DashboardPage() {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [preparing, setPreparing] = useState(false);
+  const [importingBadnet, setImportingBadnet] = useState(false);
   const [prefill, setPrefill] = useState<EntryPrefill | null>(null);
 
   // Coming from the points calculator: /dashboard?result=win&points=32&note=...
@@ -176,6 +178,10 @@ export default function DashboardPage() {
         {/* Main action first, then shortcuts */}
         <div className="space-y-3 mb-8 sm:mb-12">
           <QuickEntryForm key={prefill ? 'prefilled' : 'empty'} prefill={prefill} onEntryCreated={handleEntryCreated} />
+          <button type="button" onClick={() => setImportingBadnet(true)}
+            className="w-full rounded-xl border-2 border-indigo-300 bg-white px-4 py-3 font-bold text-indigo-700 dark:bg-gray-800 dark:text-indigo-300">
+            🏸 Charger mes matchs BadNet
+          </button>
 
           <div className="grid grid-cols-4 gap-2 sm:gap-3">
             <button onClick={() => setPreparing(true)} className={tileClass}>
@@ -208,6 +214,7 @@ export default function DashboardPage() {
         </div>
 
         {preparing && <PrepareMatchModal onClose={() => setPreparing(false)} onCreated={handleEntryCreated} />}
+        {importingBadnet && <BadnetImport onClose={() => setImportingBadnet(false)} onImported={handleEntryCreated} />}
 
         <div className="mb-8">
           <GoalCard key={refreshTrigger} />
