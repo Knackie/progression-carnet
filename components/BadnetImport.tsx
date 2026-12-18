@@ -95,6 +95,7 @@ export default function BadnetImport({ onClose, onImported }: Props) {
           body: JSON.stringify({
             sport: 'badminton', entry_type: 'match', date: match.date,
             discipline: match.discipline, match_result: match.result,
+            points_delta: match.pointsDelta,
             set_scores: valid.error ? null : valid.sets,
             opponent_name: match.opponents,
             notes: `🏆 ${result.tournament} — ${match.round}\nScore : ${scoreText}`,
@@ -172,6 +173,8 @@ export default function BadnetImport({ onClose, onImported }: Props) {
           <div className="mt-5 space-y-3">
             <p className="font-bold text-gray-900 dark:text-white">{result.tournament} · {result.player}</p>
             <p className="text-sm text-gray-600 dark:text-gray-300">Vérifiez les matchs avant de les ajouter. Les matchs déjà importés sont indiqués.</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300">Les points affichés sont ceux indiqués par BadNet ; vérifiez leur validation officielle.</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300">Les matchs déjà importés ne sont pas modifiés : éditez-les pour ajouter leurs points.</p>
             {result.skipped > 0 && <p className="text-sm text-amber-700 dark:text-amber-300">{result.skipped} match(s) non importable(s) : score ou date indisponible, forfait ou format non reconnu.</p>}
             {result.matches.length === 0 && <p className="text-gray-700 dark:text-gray-200">Aucun match terminé importable trouvé.</p>}
             {result.matches.map(match => (
@@ -186,6 +189,7 @@ export default function BadnetImport({ onClose, onImported }: Props) {
                   <strong>{match.date} · {match.discipline} · {match.result === 'win' ? 'Victoire' : 'Défaite'}</strong>
                   <br />{match.round} · contre {match.opponents}
                   <br />{match.sets.map(([me, opponent]) => `${me}-${opponent}`).join(' · ')}
+                  <br />{match.pointsDelta == null ? 'Points non disponibles sur BadNet' : `${match.pointsDelta > 0 ? '+' : ''}${match.pointsDelta} points BadNet`}
                   {imported.has(match.id) && <span className="ml-2 font-semibold text-green-700 dark:text-green-300">Déjà importé</span>}
                 </span>
               </label>

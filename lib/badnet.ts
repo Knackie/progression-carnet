@@ -8,6 +8,7 @@ export interface BadnetMatch {
   opponents: string;
   result: 'win' | 'loss';
   sets: [number, number][];
+  pointsDelta: number | null;
 }
 
 interface BadnetPlayer {
@@ -112,7 +113,19 @@ export function parseBadnetMatches(html: string, playerId: string, start: string
       $(p).clone().find('a, .points').remove().end().text().trim(),
     ).get().filter(Boolean).join(' / ');
     if (!opponents || matches.some(match => match.id === id)) { skipped++; continue; }
-    matches.push({ id, date, discipline, round: step, opponents, result: wins === 2 ? 'win' : 'loss', sets });
+    const playerRows = $(cells[side1 ? 4 : 6]).find('p').filter((_, p) => $(p).find(`a[data-regi_id="${playerId}"]`).length > 0);
+    const points = playerRows.length === 1 ? playerRows.find('.points .point') : $();
+    const icon = points.find('.icon-points');
+    const values = points.children('span').not('.icon-points');
+    const rawPoints = values.text().trim();
+    const direction = icon.text().trim();
+    let pointsDelta: number | null = null;
+    if (points.length === 1 && icon.length === 1 && values.length === 1 && /^\d{1,3}$/.test(rawPoints)) {
+      const amount = Number(rawPoints);
+      if (amount <= 500 && direction === 'trending_up' && icon.hasClass('win') && wins === 2) pointsDelta = amount;
+      if (amount <= 500 && direction === 'trending_down' && icon.hasClass('lose') && losses === 2) pointsDelta = -amount;
+    }
+    matches.push({ id, date, discipline, round: step, opponents, result: wins === 2 ? 'win' : 'loss', sets, pointsDelta });
   }
   return { matches, skipped };
 }

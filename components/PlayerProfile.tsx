@@ -9,7 +9,7 @@ import { BADMINTON_RANKS, CHESS_ELO_SUGGESTIONS, findBadmintonRank, rankPath } f
 import { pointValue, pointsReferenceDate } from '@/lib/rankProgress';
 import { SPORT_LABELS, SportDetails, sportDetails } from '@/lib/sportProfile';
 import { DISCIPLINE_LABELS, Discipline, DisciplineRanking, disciplineRanking, hasRanking } from '@/lib/disciplines';
-import type { ThresholdCategory, Thresholds } from '@/lib/myffbadThresholds';
+import { parseCopiedThresholds, type ThresholdCategory, type Thresholds } from '@/lib/myffbadThresholds';
 import DisciplinePicker from './DisciplinePicker';
 import SuggestInput from './SuggestInput';
 import { useSuggestionLists } from '@/lib/suggestions';
@@ -97,6 +97,8 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
   const [thresholdCategory, setThresholdCategory] = useState<ThresholdCategory | ''>('');
   const [loadingThresholds, setLoadingThresholds] = useState(false);
   const [thresholdMessage, setThresholdMessage] = useState('');
+  const [pasteThresholds, setPasteThresholds] = useState(false);
+  const [thresholdText, setThresholdText] = useState('');
   const suggestions = useSuggestionLists(activeSport, isEditing);
   const ranking = disciplineRanking(formData, rankDiscipline);
   const setRanking = (field: 'current_ranking' | 'target_ranking' | 'current_points' | 'target_points', value: string) =>
@@ -127,6 +129,32 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
       };
     });
 
+  const applyThresholds = (thresholds: Thresholds) => {
+    setFormData(prev => {
+      const rankings = { ...prev.badminton_rankings };
+      for (const discipline of ['simple', 'double', 'mixte'] as const) {
+        const current = disciplineRanking(prev, discipline);
+        const target = findBadmintonRank(current.target_ranking);
+        rankings[discipline] = {
+          ...rankings[discipline],
+          rank_thresholds: thresholds[discipline],
+          ...(discipline !== 'simple' && target && thresholds[discipline][target] != null
+            ? { target_points: thresholds[discipline][target] }
+            : {}),
+        };
+      }
+      const simpleTarget = findBadmintonRank(prev.target_ranking);
+      return {
+        ...prev,
+        badminton_rankings: rankings,
+        ...(simpleTarget && thresholds.simple[simpleTarget] != null
+          ? { badminton_target_points: thresholds.simple[simpleTarget] }
+          : {}),
+      };
+    });
+    setThresholdMessage('Seuils actualisés pour les trois disciplines. Enregistrez le profil pour les conserver.');
+  };
+
   const updateThresholds = async () => {
     if (!thresholdCategory) {
       setError('Choisissez la catégorie de classement MyFFBaD.');
@@ -139,34 +167,28 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
       const response = await fetch(`/api/badminton-thresholds?category=${thresholdCategory}`, { cache: 'no-store' });
       const data: { thresholds?: Thresholds; error?: string } = await response.json();
       if (!response.ok || !data.thresholds) throw new Error(data.error || 'Seuils MyFFBaD indisponibles.');
-      const thresholds = data.thresholds;
-      setFormData(prev => {
-        const rankings = { ...prev.badminton_rankings };
-        for (const discipline of ['simple', 'double', 'mixte'] as const) {
-          const current = disciplineRanking(prev, discipline);
-          const target = findBadmintonRank(current.target_ranking);
-          rankings[discipline] = {
-            ...rankings[discipline],
-            rank_thresholds: thresholds[discipline],
-            ...(discipline !== 'simple' && target && thresholds[discipline][target] != null
-              ? { target_points: thresholds[discipline][target] }
-              : {}),
-          };
-        }
-        const simpleTarget = findBadmintonRank(prev.target_ranking);
-        return {
-          ...prev,
-          badminton_rankings: rankings,
-          ...(simpleTarget && thresholds.simple[simpleTarget] != null
-            ? { badminton_target_points: thresholds.simple[simpleTarget] }
-            : {}),
-        };
-      });
-      setThresholdMessage('Seuils actualisés pour les trois disciplines. Enregistrez le profil pour les conserver.');
+      applyThresholds(data.thresholds);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erreur lors de la récupération des seuils.');
+      setError(`${err instanceof Error ? err.message : 'Erreur lors de la récupération des seuils.'} Vous pouvez importer le tableau copié ci-dessous.`);
+      setPasteThresholds(true);
     } finally {
       setLoadingThresholds(false);
+    }
+  };
+
+  const importCopiedThresholds = () => {
+    setError('');
+    setThresholdMessage('');
+    if (!thresholdCategory) {
+      setError('Choisissez la catégorie de classement MyFFBaD.');
+      return;
+    }
+    try {
+      applyThresholds(parseCopiedThresholds(thresholdText, BADMINTON_RANKS.filter(rank => rank !== 'NC')));
+      setThresholdText('');
+      setPasteThresholds(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible de lire le tableau copié.');
     }
   };
 
@@ -606,6 +628,26 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
                   </button>
                 </div>
                 <p className="text-xs text-indigo-800">Actualise les seuils des trois disciplines et les points des objectifs reconnus, sans modifier votre cote.</p>
+                <button type="button" onClick={() => setPasteThresholds(open => !open)}
+                  aria-expanded={pasteThresholds} className="text-sm font-semibold text-indigo-700 underline">
+                  Importer le tableau MyFFBaD par copier-coller
+                </button>
+                {pasteThresholds && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-indigo-900">
+                      Sur <a href="https://www.myffbad.fr/seuils-de-classement" target="_blank" rel="noopener noreferrer" className="underline font-semibold">MyFFBaD</a>,
+                      choisissez la même catégorie que ci-dessus, copiez le tableau complet puis collez-le ici.
+                    </p>
+                    <label htmlFor="threshold-table" className="block text-sm font-bold text-indigo-900">Tableau MyFFBaD copié</label>
+                    <textarea id="threshold-table" value={thresholdText} onChange={e => setThresholdText(e.target.value)}
+                      rows={4} className="w-full rounded-lg border-2 border-indigo-300 bg-white px-3 py-2 text-gray-900"
+                      placeholder="Collez le tableau complet de N1 à P12" />
+                    <button type="button" onClick={importCopiedThresholds} disabled={loadingThresholds}
+                      className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+                      Importer les seuils copiés
+                    </button>
+                  </div>
+                )}
                 {thresholdMessage && <p role="status" className="text-sm text-green-700">{thresholdMessage}</p>}
               </div>
               {(() => {
