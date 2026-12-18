@@ -11,7 +11,7 @@ Journal de progression pour le badminton et les échecs : après chaque match ou
 - Pour les matchs : note sur 10, résultat (victoire / défaite, + nulle aux échecs) et classement de l'adversaire (NC, P12 → N1 au badminton)
 - Graphique de progression et page d'analyse (points récurrents, taux de victoire)
 - Profil joueur avec classement actuel et prochain palier
-- Paliers badminton par discipline : saisir et actualiser les seuils dans le profil d'après MyFFBaD ; la courbe reste une estimation, pas un classement officiel
+- Paliers badminton par discipline : dans le profil, choisir la catégorie MyFFBaD puis utiliser « Mettre à jour les seuils » et enregistrer ; la cote reste à saisir et la courbe est une estimation, pas un classement officiel
 - Mode sombre
 - [Politique de confidentialité](./app/confidentialite/page.tsx), notamment pour les noms d'adversaires
 - Installable sur téléphone (Android : menu Chrome > « Installer l'application » ; iPhone : Safari > Partager > « Sur l'écran d'accueil »)

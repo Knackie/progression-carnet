@@ -9,6 +9,7 @@ import { BADMINTON_RANKS, CHESS_ELO_SUGGESTIONS, findBadmintonRank, rankPath } f
 import { pointValue, pointsReferenceDate } from '@/lib/rankProgress';
 import { SPORT_LABELS, SportDetails, sportDetails } from '@/lib/sportProfile';
 import { DISCIPLINE_LABELS, Discipline, DisciplineRanking, disciplineRanking, hasRanking } from '@/lib/disciplines';
+import type { ThresholdCategory, Thresholds } from '@/lib/myffbadThresholds';
 import DisciplinePicker from './DisciplinePicker';
 import SuggestInput from './SuggestInput';
 import { useSuggestionLists } from '@/lib/suggestions';
@@ -93,6 +94,9 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
 
   // Le simple garde les colonnes historiques ; double et mixte vont dans badminton_rankings
   const [rankDiscipline, setRankDiscipline] = useState<Discipline>('simple');
+  const [thresholdCategory, setThresholdCategory] = useState<ThresholdCategory | ''>('');
+  const [loadingThresholds, setLoadingThresholds] = useState(false);
+  const [thresholdMessage, setThresholdMessage] = useState('');
   const suggestions = useSuggestionLists(activeSport, isEditing);
   const ranking = disciplineRanking(formData, rankDiscipline);
   const setRanking = (field: 'current_ranking' | 'target_ranking' | 'current_points' | 'target_points', value: string) =>
@@ -122,6 +126,49 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
         },
       };
     });
+
+  const updateThresholds = async () => {
+    if (!thresholdCategory) {
+      setError('Choisissez la catégorie de classement MyFFBaD.');
+      return;
+    }
+    setLoadingThresholds(true);
+    setThresholdMessage('');
+    setError('');
+    try {
+      const response = await fetch(`/api/badminton-thresholds?category=${thresholdCategory}`, { cache: 'no-store' });
+      const data: { thresholds?: Thresholds; error?: string } = await response.json();
+      if (!response.ok || !data.thresholds) throw new Error(data.error || 'Seuils MyFFBaD indisponibles.');
+      const thresholds = data.thresholds;
+      setFormData(prev => {
+        const rankings = { ...prev.badminton_rankings };
+        for (const discipline of ['simple', 'double', 'mixte'] as const) {
+          const current = disciplineRanking(prev, discipline);
+          const target = findBadmintonRank(current.target_ranking);
+          rankings[discipline] = {
+            ...rankings[discipline],
+            rank_thresholds: thresholds[discipline],
+            ...(discipline !== 'simple' && target && thresholds[discipline][target] != null
+              ? { target_points: thresholds[discipline][target] }
+              : {}),
+          };
+        }
+        const simpleTarget = findBadmintonRank(prev.target_ranking);
+        return {
+          ...prev,
+          badminton_rankings: rankings,
+          ...(simpleTarget && thresholds.simple[simpleTarget] != null
+            ? { badminton_target_points: thresholds.simple[simpleTarget] }
+            : {}),
+        };
+      });
+      setThresholdMessage('Seuils actualisés pour les trois disciplines. Enregistrez le profil pour les conserver.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur lors de la récupération des seuils.');
+    } finally {
+      setLoadingThresholds(false);
+    }
+  };
 
   const buildRankings = () => {
     const toNumber = (v: unknown) => {
@@ -253,8 +300,8 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
         const raw = values[rank];
         if (raw == null || String(raw).trim() === '') continue;
         const value = pointValue(raw);
-        if (value === null || value < 0 || value <= previous) {
-          setError(`Vérifiez les seuils en ${DISCIPLINE_LABELS[d].toLowerCase()} : ils doivent être positifs et croître avec les classements.`);
+        if (value === null || value < 0 || value < previous) {
+          setError(`Vérifiez les seuils en ${DISCIPLINE_LABELS[d].toLowerCase()} : ils doivent être positifs et ne pas diminuer avec les classements.`);
           return;
         }
         previous = value;
@@ -532,10 +579,35 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
                 />
               </div>
               <p className="sm:col-span-2 text-xs text-indigo-800">
-                Cote et seuils : à vérifier et actualiser selon votre tableau sur{' '}
+                Cote à vérifier sur{' '}
                 <a href="https://myffbad.fr/seuils-de-classement" target="_blank" rel="noopener noreferrer" className="underline font-semibold">MyFFBaD</a>.
                 La cote saisie sert de référence : seuls les matchs datés après son enregistrement sont ajoutés à la courbe.
               </p>
+              <div className="sm:col-span-2 space-y-2">
+                <label htmlFor="threshold-category" className="block text-sm font-bold text-indigo-900">Catégorie de classement MyFFBaD</label>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    id="threshold-category"
+                    value={thresholdCategory}
+                    onChange={e => {
+                      const value = e.target.value;
+                      if (value === '' || value === 'men' || value === 'women') setThresholdCategory(value);
+                    }}
+                    disabled={loadingThresholds}
+                    className="px-3 py-2 rounded-lg border-2 border-indigo-300 bg-white"
+                  >
+                    <option value="">Choisir une catégorie</option>
+                    <option value="men">Hommes</option>
+                    <option value="women">Femmes</option>
+                  </select>
+                  <button type="button" onClick={updateThresholds} disabled={loadingThresholds}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold disabled:opacity-50">
+                    {loadingThresholds ? 'Chargement...' : 'Mettre à jour les seuils'}
+                  </button>
+                </div>
+                <p className="text-xs text-indigo-800">Actualise les seuils des trois disciplines et les points des objectifs reconnus, sans modifier votre cote.</p>
+                {thresholdMessage && <p role="status" className="text-sm text-green-700">{thresholdMessage}</p>}
+              </div>
               {(() => {
                 const current = findBadmintonRank(ranking.current_ranking);
                 const target = findBadmintonRank(ranking.target_ranking);
@@ -669,7 +741,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
             <div className="flex gap-4 pt-6">
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || loadingThresholds}
                 className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 text-white font-bold py-3 rounded-xl transition"
               >
                 {saving ? '⌛ Sauvegarde...' : '💾 Enregistrer le profil'}
