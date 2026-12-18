@@ -191,3 +191,41 @@ SELECT
   ROUND(AVG(score)::numeric, 2) AS avg_score
 FROM progression_entries
 GROUP BY 1, 2, 3;
+
+-- ========================================
+-- 6. Suggestions : envoi par les utilisateurs, lecture par les administrateurs autorisés
+-- Autoriser les deux comptes séparément comme indiqué dans le README.
+-- ========================================
+CREATE TABLE IF NOT EXISTS site_suggestion_admins (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS site_suggestions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  message TEXT NOT NULL CHECK (char_length(message) BETWEEN 5 AND 2000 AND message ~ '[^[:space:]]'),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE site_suggestion_admins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE site_suggestions ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON site_suggestion_admins, site_suggestions FROM anon, authenticated;
+GRANT SELECT (user_id) ON site_suggestion_admins TO authenticated;
+GRANT INSERT (user_id, message) ON site_suggestions TO authenticated;
+GRANT SELECT (id, message, created_at) ON site_suggestions TO authenticated;
+
+DROP POLICY IF EXISTS "Admins can check their own access" ON site_suggestion_admins;
+CREATE POLICY "Admins can check their own access"
+  ON site_suggestion_admins FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Users can send suggestions" ON site_suggestions;
+CREATE POLICY "Users can send suggestions"
+  ON site_suggestions FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Admins can read suggestions" ON site_suggestions;
+CREATE POLICY "Admins can read suggestions"
+  ON site_suggestions FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM site_suggestion_admins WHERE user_id = auth.uid()));

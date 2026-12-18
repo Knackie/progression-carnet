@@ -58,6 +58,10 @@ export default function PrivacyPage() {
                 les noms de vos adversaires publiés par BadNet.
               </p>
               <p className="mt-3">
+                Si vous envoyez une suggestion, son texte et l’identifiant de votre compte sont enregistrés pour permettre
+                à l’équipe autorisée de la consulter. Évitez d’y inclure des données sensibles ou privées.
+              </p>
+              <p className="mt-3">
                 Le traitement des données du compte et du carnet repose sur la fourniture du service demandé.
                 Celui des données d’adversaires repose sur l’intérêt légitime à suivre et préparer les matchs.
               </p>
@@ -70,6 +74,7 @@ export default function PrivacyPage() {
                 Si vous choisissez la connexion avec Google, Google intervient également dans l’authentification.
                 Les règles d’accès à la base limitent la consultation et la modification des entrées et profils
                 au compte qui les a créés.
+                Les suggestions sont accessibles aux administrateurs expressément autorisés.
               </p>
               <p className="mt-3">
                 Vous pouvez aussi télécharger ou partager une carte de match : celle-ci peut contenir le nom

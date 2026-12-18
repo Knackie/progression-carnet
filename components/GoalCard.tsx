@@ -308,6 +308,7 @@ function BadmintonGoal({
               {...points}
               target={points.target}
               thresholds={numericThresholds}
+              includeHistory
               hint="Renseignez les points gagnés ou perdus sur vos matchs pour voir la courbe avancer vers le seuil."
             />
           ) : (
@@ -415,6 +416,7 @@ function ProgressCurve({
   games,
   hint,
   thresholds,
+  includeHistory = false,
 }: {
   icon: string;
   unit: string;
@@ -425,10 +427,11 @@ function ProgressCurve({
   games: GoalEntry[];
   hint: string;
   thresholds?: Record<string, number>;
+  includeHistory?: boolean;
 }) {
   const { isDark } = useTheme();
   const round = (n: number) => Math.round(n * 100) / 100;
-  const { curve, estimated, hasDeltas } = pointsCurve(current, since, today, games);
+  const { curve, estimated, hasDeltas } = pointsCurve(current, since, today, games, includeHistory);
   const span = Math.max(Math.abs(target - current), 10);
   const pad = span * 0.1;
   const low = Math.min(...curve.map(p => p.value), target) - pad;
@@ -460,6 +463,9 @@ function ProgressCurve({
         </LineChart>
       </ResponsiveContainer>
       {!hasDeltas && <p className="text-xs text-gray-500">{hint}</p>}
+      {includeHistory && hasDeltas && (
+        <p className="text-xs text-gray-500">Historique estimé : les variations jusqu&apos;à la date de référence sont supposées incluses dans votre cote saisie.</p>
+      )}
       <div className="mb-4" />
     </>
   );

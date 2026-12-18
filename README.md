@@ -15,9 +15,10 @@ Journal de progression pour le badminton et les échecs : après chaque match ou
 - Graphique de progression et page d'analyse (points récurrents, taux de victoire)
 - Profil joueur avec classement actuel et prochain palier
 - Paliers badminton par discipline : dans le profil, choisir la catégorie MyFFBaD puis utiliser « Mettre à jour les seuils » et enregistrer ; la cote reste à saisir et la courbe est une estimation, pas un classement officiel
+  - Les anciens matchs avec variations de points sont reconstitués à rebours depuis la cote de référence : leurs variations jusqu'au jour de référence sont supposées déjà comprises dans cette cote.
   - Si MyFFBaD est indisponible, la mise à jour utilise les valeurs approximatives publiées par Badmania, qui peuvent différer des seuils officiels ou ne pas être à jour.
-  - Si la mise à jour automatique échoue, copier le tableau complet de la même catégorie sur MyFFBaD et utiliser « Importer le tableau MyFFBaD par copier-coller », puis enregistrer le profil.
 - Mode sombre
+- Suggestions : les joueurs connectés peuvent envoyer une idée depuis le tableau de bord ; les administrateurs autorisés voient les 100 plus récentes dans une boîte privée, sans notification e-mail.
 - [Politique de confidentialité](./app/confidentialite/page.tsx), notamment pour les noms d'adversaires
 - Installable sur téléphone (Android : menu Chrome > « Installer l'application » ; iPhone : Safari > Partager > « Sur l'écran d'accueil »)
 
@@ -39,6 +40,19 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Recharts · Supabase (
 ## Déploiement
 
 Chaque push sur `main` est déployé automatiquement sur Vercel. Les deux variables d'environnement ci-dessus doivent être définies dans le projet Vercel.
+
+### Activer la boîte à suggestions
+
+Exécuter [supabase/setup.sql](./supabase/setup.sql) dans Supabase SQL Editor, puis autoriser les deux comptes déjà inscrits en remplaçant les adresses ci-dessous :
+
+```sql
+INSERT INTO public.site_suggestion_admins (user_id)
+SELECT id FROM auth.users
+WHERE lower(email) IN (lower('premier-compte@example.com'), lower('deuxieme-compte@example.com'))
+ON CONFLICT DO NOTHING;
+```
+
+Sans cette autorisation, personne ne peut lire la boîte. Pour retirer un accès, supprimer la ligne correspondante de `site_suggestion_admins` depuis SQL Editor.
 
 ## Structure
 

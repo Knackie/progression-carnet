@@ -30,6 +30,29 @@ test('la courbe additionne les variations après la date de référence', () => 
   assert.equal(result.hasDeltas, true);
 });
 
+test('reconstitue l’historique avant et le jour de la référence sans recompter les points', () => {
+  const result = pointsCurve(530, '2026-12-18', '2026-12-20', [
+    { date: '2026-12-18', points_delta: 24 },
+    { date: '2026-12-16', points_delta: -10 },
+    { date: '2026-12-19', points_delta: 5 },
+  ], true);
+  assert.deepEqual(result.curve, [
+    { date: '2026-12-16', value: 516 },
+    { date: '2026-12-16', value: 506 },
+    { date: '2026-12-18', value: 530 },
+    { date: '2026-12-19', value: 535 },
+    { date: '2026-12-20', value: 535 },
+  ]);
+  assert.equal(result.estimated, 535);
+});
+
+test('un match le jour de référence affiche une courbe sans changer la cote actuelle', () => {
+  const result = pointsCurve(530, '2026-12-18', '2026-12-18', [{ date: '2026-12-18', points_delta: 24 }], true);
+  assert.deepEqual(result.curve.map(point => point.value), [506, 530]);
+  assert.equal(result.estimated, 530);
+  assert.equal(result.hasDeltas, true);
+});
+
 test('les nombres décimaux et les valeurs manquantes sont distingués', () => {
   assert.equal(pointValue(' 889,5 '), 889.5);
   assert.equal(pointValue(0), 0);

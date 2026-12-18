@@ -13,26 +13,6 @@ export function validateThresholds(result: Thresholds, ranks: string[]): Thresho
   return result;
 }
 
-export function parseCopiedThresholds(text: string, ranks: string[]): Thresholds {
-  const result: Thresholds = { simple: {}, double: {}, mixte: {} };
-  const number = '(\\d+(?:[.,]\\d+)?)';
-  const count = '(?:\\d+|-)';
-  const pattern = new RegExp(
-    `\\b(${ranks.join('|')})\\b\\s+\\d+(?:[.,]\\d+)?%\\s+\\d+\\s+${number}\\s+${count}\\s+${number}\\s+${count}\\s+${number}\\s+${count}(?=\\s|$)`,
-    'gi',
-  );
-  const matches = [...text.matchAll(pattern)];
-  for (const rank of ranks) {
-    const rows = matches.filter(match => match[1].toUpperCase() === rank);
-    if (rows.length !== 1) throw new Error(`Tableau incomplet ou ambigu : vérifiez la ligne ${rank}.`);
-    const [, , simple, double, mixte] = rows[0];
-    result.simple[rank] = Number(simple.replace(',', '.'));
-    result.double[rank] = Number(double.replace(',', '.'));
-    result.mixte[rank] = Number(mixte.replace(',', '.'));
-  }
-  return validateThresholds(result, ranks);
-}
-
 export function parseMyffbadThresholds(html: string, category: ThresholdCategory, ranks: string[]): Thresholds {
   const match = html.match(/\\"rankingLevels\\":(\[(?:\\.|[^\]\\])*\])/);
   if (!match) throw new Error('Les seuils MyFFBaD sont introuvables.');

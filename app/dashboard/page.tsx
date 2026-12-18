@@ -206,6 +206,12 @@ export default function DashboardPage() {
             </Link>
           </div>
           <Link
+            href="/dashboard/suggestions"
+            className="inline-flex items-center gap-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-semibold text-purple-700 dark:text-purple-300 shadow-sm hover:bg-purple-50 dark:hover:bg-gray-700 transition"
+          >
+            💡 Proposer une idée
+          </Link>{' '}
+          <Link
             href="/confidentialite"
             className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"
           >
