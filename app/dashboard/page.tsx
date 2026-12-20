@@ -182,6 +182,9 @@ export default function DashboardPage() {
             className="w-full rounded-xl border-2 border-indigo-300 bg-white px-4 py-3 font-bold text-indigo-700 dark:bg-gray-800 dark:text-indigo-300">
             🏸 Charger mes matchs BadNet
           </button>
+          <Link href="/dashboard/chess" className="block w-full rounded-xl border-2 border-indigo-300 bg-white px-4 py-3 text-center font-bold text-indigo-700 dark:bg-gray-800 dark:text-indigo-300">
+            ♟️ Rejouer mes parties d’échecs
+          </Link>
 
           <div className="grid grid-cols-4 gap-2 sm:gap-3">
             <button onClick={() => setPreparing(true)} className={tileClass}>

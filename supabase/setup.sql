@@ -87,6 +87,21 @@ WHERE sports = ARRAY[]::TEXT[] AND sport IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS player_profiles_user_id_idx ON player_profiles(user_id);
 
+-- Parties d'échecs indépendantes des entrées du carnet.
+CREATE TABLE IF NOT EXISTS chess_games (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120),
+  pgn TEXT NOT NULL CHECK (char_length(pgn) BETWEEN 1 AND 100000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS chess_games_user_updated_idx ON chess_games(user_id, updated_at DESC);
+ALTER TABLE chess_games ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users manage their own chess games" ON chess_games;
+CREATE POLICY "Users manage their own chess games" ON chess_games
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
 -- ========================================
 -- 3. ROW LEVEL SECURITY - chacun ne voit que ses données
 -- ========================================

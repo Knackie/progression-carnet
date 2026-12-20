@@ -46,6 +46,8 @@ export default function PrivacyPage() {
                 vos sports, vos classements et vos objectifs. Vos entrées contiennent les informations que vous
                 renseignez sur vos matchs et entraînements : dates, résultats, scores, notes et analyses.
                 Ces données servent à fournir le carnet et à afficher votre progression.
+                Les parties d’échecs enregistrées comprennent leur titre et leur contenu PGN, qui peut inclure
+                des noms de joueurs ou des commentaires ; évitez d’y inclure des informations sensibles.
               </p>
               <p className="mt-3">
                 La saisie du nom et du classement de votre adversaire est facultative. Ces informations, saisies
