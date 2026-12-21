@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { signInWithEmail } from '@/app/auth/actions';
 import GoogleButton from '@/components/GoogleButton';
+import { postAuthDestination } from '@/lib/postAuth';
 
 export default function LoginForm() {
   const [email, setEmail] = useState('');
@@ -33,12 +34,10 @@ export default function LoginForm() {
             
             console.log('Session and user stored in localStorage');
             
-            setTimeout(() => {
-              window.location.href = '/dashboard';
-            }, 50);
+            window.location.replace(await postAuthDestination());
           } catch (storageError) {
-            console.error('Failed to store session:', storageError);
-            setError('Erreur de stockage local');
+            console.error('Post-login error:', storageError);
+            setError(storageError instanceof Error ? storageError.message : 'Impossible de terminer la connexion');
             setLoading(false);
           }
         }

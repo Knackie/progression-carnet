@@ -5,16 +5,15 @@ import Link from 'next/link';
 import { Chess, SQUARES, type PieceSymbol, type Square } from 'chess.js';
 import { authFetch } from '@/lib/authFetch';
 import { MAX_PGN_LENGTH, positionAt, readChessGame } from '@/lib/chessGame';
+import ChessPiece from '@/components/ChessPiece';
+import { ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight, RotateCw } from 'lucide-react';
 
 type SavedGame = { id: string; title: string; pgn: string; created_at: string; updated_at: string };
 type Promotion = { from: Square; to: Square };
 
-const pieces: Record<'w' | 'b', Record<PieceSymbol, string>> = {
-  w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
-  b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' },
-};
 const pieceNames: Record<PieceSymbol, string> = { k: 'roi', q: 'dame', r: 'tour', b: 'fou', n: 'cavalier', p: 'pion' };
 const button = 'rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed';
+const navigationButton = 'flex h-11 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-indigo-100 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-not-allowed disabled:opacity-35 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600';
 
 function copyGame(game: Chess): Chess {
   if (!game.history().length) return new Chess(game.fen());
@@ -191,28 +190,42 @@ export default function ChessPage() {
         <p className="mt-2 text-gray-600 dark:text-gray-300">Rejouez vos parties, saisissez les coups ou importez un PGN.</p>
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
           <section aria-label="Échiquier" className="min-w-0 rounded-2xl bg-white p-3 shadow-lg dark:bg-gray-800 sm:p-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="font-semibold text-gray-700 dark:text-gray-200" aria-live="polite">
-                Coup {ply} / {moves.length} · {position.turn() === 'w' ? 'Aux blancs' : 'Aux noirs'}{position.isCheck() ? ' · Échec' : ''}
-              </p>
-              <button type="button" className="rounded-lg border px-3 py-2 text-sm dark:text-white" onClick={() => setFlipped(!flipped)}>Retourner</button>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div aria-live="polite">
+                <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Coup {ply} / {moves.length}</p>
+                <p className="mt-1 flex items-center gap-2 font-semibold text-gray-800 dark:text-gray-100">
+                  <span aria-hidden="true" className={`h-3 w-3 rounded-full border ${position.turn() === 'w' ? 'border-slate-400 bg-white' : 'border-slate-500 bg-slate-800'}`} />
+                  {position.turn() === 'w' ? 'Aux blancs' : 'Aux noirs'}{position.isCheck() ? ' · Échec' : ''}
+                </p>
+              </div>
+              <button type="button" className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" onClick={() => setFlipped(!flipped)}>
+                <RotateCw aria-hidden="true" size={16} /> Retourner
+              </button>
             </div>
-            <div className="grid aspect-square w-full grid-cols-8 overflow-hidden rounded-lg border-2 border-gray-700" role="group" aria-label="Échiquier">
-              {(flipped ? [...SQUARES].reverse() : SQUARES).map(square => {
+            <div className="rounded-xl bg-[#344d47] p-1.5 shadow-[0_8px_20px_rgba(23,45,38,0.22)] sm:p-2">
+            <div className="grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-md" role="group" aria-label="Échiquier">
+              {(flipped ? [...SQUARES].reverse() : SQUARES).map((square, index) => {
                 const piece = position.get(square);
                 const dark = (square.charCodeAt(0) - 97 + Number(square[1])) % 2 === 1;
                 const isLegal = legalMoves.some(move => move.to === square);
+                const lastMove = ply > 0 ? moves[ply - 1] : null;
+                const isLastMove = lastMove?.from === square || lastMove?.to === square;
                 return (
                   <button key={square} type="button" onClick={() => selectSquare(square)} disabled={busy}
                     aria-label={`${square}, ${piece ? `${pieceNames[piece.type]} ${piece.color === 'w' ? 'blanc' : 'noir'}` : 'case vide'}${isLegal ? ', coup possible' : ''}`}
                     aria-pressed={selected === square}
-                    className={`relative flex min-h-0 items-center justify-center text-[clamp(1.7rem,8vw,3.8rem)] leading-none ${dark ? 'bg-[#76965a]' : 'bg-[#eeeed2]'} ${selected === square ? 'ring-4 ring-inset ring-yellow-400' : ''}`}
-                    style={{ color: piece?.color === 'w' ? '#fff' : '#171717', textShadow: piece?.color === 'w' ? '0 1px 3px #000, 0 0 2px #000' : '0 1px 1px #fff' }}>
-                    {piece ? pieces[piece.color][piece.type] : isLegal ? <span className="h-3 w-3 rounded-full bg-black/30" /> : null}
-                    <span className="absolute bottom-0.5 left-1 text-[9px] font-bold text-black/70" style={{ textShadow: 'none' }}>{square}</span>
+                    className={`relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-indigo-700 ${dark ? 'bg-[#76968a]' : 'bg-[#eceddb]'} ${selected === square ? 'ring-4 ring-inset ring-amber-400' : ''}`}>
+                    {isLastMove && <span aria-hidden="true" className="absolute inset-0 bg-amber-300/35" />}
+                    {isLegal && (piece
+                      ? <span aria-hidden="true" className="absolute inset-0 rounded-full border-[5px] border-slate-800/25" />
+                      : <span aria-hidden="true" className="absolute h-[25%] w-[25%] rounded-full bg-slate-800/30" />)}
+                    {piece && <ChessPiece color={piece.color} type={piece.type} />}
+                    {index % 8 === 0 && <span aria-hidden="true" className={`absolute left-1 top-0.5 text-[10px] font-bold leading-none sm:text-xs ${dark ? 'text-[#eef2df]' : 'text-[#527367]'}`}>{square[1]}</span>}
+                    {index >= 56 && <span aria-hidden="true" className={`absolute bottom-0.5 right-1 text-[10px] font-bold leading-none sm:text-xs ${dark ? 'text-[#eef2df]' : 'text-[#527367]'}`}>{square[0]}</span>}
                   </button>
                 );
               })}
+            </div>
             </div>
             {promotion && (
               <div role="group" aria-label="Choisir la promotion" className="mt-3 flex flex-wrap items-center gap-2 dark:text-white">
@@ -224,10 +237,10 @@ export default function ChessPage() {
               </div>
             )}
             <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <button className={button} onClick={() => navigate(0)} disabled={ply === 0} aria-label="Début">|◀</button>
-              <button className={button} onClick={() => navigate(ply - 1)} disabled={ply === 0} aria-label="Coup précédent">◀</button>
-              <button className={button} onClick={() => navigate(ply + 1)} disabled={ply === moves.length} aria-label="Coup suivant">▶</button>
-              <button className={button} onClick={() => navigate(moves.length)} disabled={ply === moves.length} aria-label="Fin">▶|</button>
+              <button type="button" className={navigationButton} onClick={() => navigate(0)} disabled={ply === 0} aria-label="Début"><ChevronsLeft aria-hidden="true" size={20} /></button>
+              <button type="button" className={navigationButton} onClick={() => navigate(ply - 1)} disabled={ply === 0} aria-label="Coup précédent"><ChevronLeft aria-hidden="true" size={20} /></button>
+              <button type="button" className={navigationButton} onClick={() => navigate(ply + 1)} disabled={ply === moves.length} aria-label="Coup suivant"><ChevronRight aria-hidden="true" size={20} /></button>
+              <button type="button" className={navigationButton} onClick={() => navigate(moves.length)} disabled={ply === moves.length} aria-label="Fin"><ChevronsRight aria-hidden="true" size={20} /></button>
             </div>
             <p className="mt-3 text-center text-sm text-gray-600 dark:text-gray-300">Touchez une pièce puis sa destination. Pour ajouter un coup, placez-vous à la fin.</p>
             {moves.length > 0 && <div className="mt-3 max-h-32 overflow-auto text-sm text-gray-700 dark:text-gray-200" aria-label="Coups">

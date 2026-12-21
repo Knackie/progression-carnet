@@ -3,21 +3,27 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabaseOAuth } from '@/lib/supabaseBrowser';
+import { postAuthDestination } from '@/lib/postAuth';
 
 export default function AuthCallbackPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
     (async () => {
-      // The client reads the tokens Google/Supabase put in the URL hash
-      const { data, error } = await supabaseOAuth().auth.getSession();
-      if (error || !data.session) {
-        setError(error?.message ?? 'Connexion Google impossible');
-        return;
+      try {
+        // The client reads the tokens Google/Supabase put in the URL hash
+        const { data, error } = await supabaseOAuth().auth.getSession();
+        if (error || !data.session) {
+          setError(error?.message ?? 'Connexion impossible');
+          return;
+        }
+        localStorage.setItem('sb-session', JSON.stringify(data.session));
+        localStorage.setItem('sb-user', JSON.stringify(data.session.user));
+        window.location.replace(await postAuthDestination());
+      } catch (err) {
+        console.error('Post-authentication error:', err);
+        setError(err instanceof Error ? err.message : 'Impossible de terminer la connexion.');
       }
-      localStorage.setItem('sb-session', JSON.stringify(data.session));
-      localStorage.setItem('sb-user', JSON.stringify(data.session.user));
-      window.location.replace('/dashboard');
     })();
   }, []);
 

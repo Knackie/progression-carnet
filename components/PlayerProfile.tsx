@@ -51,13 +51,15 @@ const parsePoints = (value: number | string | null | undefined, saved: number | 
 
 interface PlayerProfileProps {
   startEditing?: boolean;
+  onboarding?: boolean;
   onSaved?: (profile: SavedProfile) => void;
   onClose?: () => void;
 }
 
-export default function PlayerProfile({ startEditing = false, onSaved, onClose }: PlayerProfileProps = {}) {
+export default function PlayerProfile({ startEditing = false, onboarding = false, onSaved, onClose }: PlayerProfileProps = {}) {
   const [isEditing, setIsEditing] = useState(startEditing);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [profile, setProfile] = useState<PlayerProfileData | null>(null);
@@ -221,6 +223,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
   const loadProfile = async () => {
     try {
       setLoading(true);
+      setLoadFailed(false);
       setError('');
 
       const response = await authFetch('/api/player-profile');
@@ -257,6 +260,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
       });
     } catch (err) {
       console.error('Load profile error:', err);
+      setLoadFailed(true);
       setError(err instanceof Error ? err.message : 'Erreur inconnue');
     } finally {
       setLoading(false);
@@ -359,13 +363,21 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
   };
 
   if (loading) {
-    if (startEditing) return null;
     return (
       <div className="bg-white rounded-xl shadow-lg p-8">
         <div className="text-center">
           <div className="inline-block animate-spin text-3xl mb-3">⌛</div>
           <p className="text-gray-600">Chargement du profil...</p>
         </div>
+      </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div role="alert" className="rounded-xl bg-red-50 p-6 text-center text-red-800">
+        <p>{error}</p>
+        <button type="button" className="mt-3 font-semibold underline" onClick={loadProfile}>Réessayer</button>
       </div>
     );
   }
@@ -395,7 +407,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
               <h3 className="text-3xl font-black">👤 Mon Profil</h3>
               <p className="text-blue-100 text-sm mt-1">{profile ? 'Mettez à jour' : 'Créez'} votre profil joueur</p>
             </div>
-            <button
+            {!onboarding && <button
               onClick={() => {
                 setIsEditing(false);
                 if (onClose) onClose();
@@ -404,7 +416,7 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
               className="text-white hover:bg-white/20 rounded-full p-2 transition"
             >
               ✕
-            </button>
+            </button>}
           </div>
 
           <form onSubmit={handleSubmit} className="p-8 space-y-6">
@@ -758,13 +770,13 @@ export default function PlayerProfile({ startEditing = false, onSaved, onClose }
               >
                 {saving ? '⌛ Sauvegarde...' : '💾 Enregistrer le profil'}
               </button>
-              <button
+              {!onboarding && <button
                 type="button"
                 onClick={() => setIsEditing(false)}
                 className="px-6 py-3 bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold rounded-xl transition"
               >
                 Annuler
-              </button>
+              </button>}
             </div>
           </form>
         </div>

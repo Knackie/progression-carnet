@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import GoogleButton from '@/components/GoogleButton';
+import { postAuthDestination } from '@/lib/postAuth';
 
 export default function SignUpForm() {
   const router = useRouter();
@@ -35,7 +36,7 @@ export default function SignUpForm() {
         // Pas de confirmation par email : on connecte directement l'utilisateur
         localStorage.setItem('sb-session', JSON.stringify(data.session));
         localStorage.setItem('sb-user', JSON.stringify(data.user));
-        router.replace('/dashboard');
+        router.replace(await postAuthDestination());
       } else {
         setSuccess(true);
         setLoading(false);

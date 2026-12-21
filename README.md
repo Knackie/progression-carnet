@@ -7,6 +7,7 @@ Journal de progression pour le badminton et les échecs : après chaque match ou
 ## Fonctionnalités
 
 - Connexion par email (Supabase Auth)
+- Création du profil joueur après inscription ou première connexion
 - Entrées match / entraînement, modifiables et supprimables
 - Échecs : saisir les coups sur un échiquier, importer un PGN et enregistrer ses parties pour les rejouer coup par coup (ligne principale uniquement)
 - Import des matchs BadNet (mêmes données qu'eBad) : fournir le lien public ou le message partagé du tournoi et son nom ou sa licence, puis sélectionner les matchs à ajouter ; les forfaits et scores ou dates non reconnus sont ignorés et signalés
