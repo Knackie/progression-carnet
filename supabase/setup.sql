@@ -244,3 +244,21 @@ DROP POLICY IF EXISTS "Admins can read suggestions" ON site_suggestions;
 CREATE POLICY "Admins can read suggestions"
   ON site_suggestions FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM site_suggestion_admins WHERE user_id = auth.uid()));
+
+-- ========================================
+-- 7. Suppression du compte par son propriétaire
+-- La cascade (ON DELETE CASCADE) efface aussi profil, entrées, parties et suggestions.
+-- SECURITY DEFINER : auth.users n'est pas accessible aux utilisateurs. La fonction ne prend
+-- aucun paramètre, elle ne peut donc viser que le compte qui l'appelle.
+-- ========================================
+CREATE OR REPLACE FUNCTION public.delete_my_account()
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  DELETE FROM auth.users WHERE id = auth.uid();
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_my_account() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.delete_my_account() TO authenticated;

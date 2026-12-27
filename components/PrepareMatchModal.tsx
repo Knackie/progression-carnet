@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Sport } from '@/lib/types';
 import { BADMINTON_RANKING_GROUPS, CHESS_LEVELS } from '@/lib/rankings';
-import { authFetch } from '@/lib/authFetch';
+import { createEntry } from '@/lib/offlineEntries';
 
 interface PrepareMatchModalProps {
   onClose: () => void;
@@ -35,27 +35,21 @@ export default function PrepareMatchModal({ onClose, onCreated }: PrepareMatchMo
     setSaving(true);
     setError('');
     try {
-      const response = await authFetch('/api/entries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sport,
-          date,
-          entry_type: 'match',
-          status: 'planned',
-          notes: '',
-          score: null,
-          opponent_name: opponentName,
-          opponent_level: opponentLevel || null,
-          game_plan: gamePlan,
-          match_goals: filledGoals.map(text => ({ text, achieved: null })),
-          strengths: [],
-          weaknesses: [],
-          improvement_axes: [],
-        }),
+      await createEntry({
+        sport,
+        date,
+        entry_type: 'match',
+        status: 'planned',
+        notes: '',
+        score: null,
+        opponent_name: opponentName,
+        opponent_level: opponentLevel || null,
+        game_plan: gamePlan,
+        match_goals: filledGoals.map(text => ({ text, achieved: null })),
+        strengths: [],
+        weaknesses: [],
+        improvement_axes: [],
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Erreur lors de la sauvegarde');
       onCreated();
       onClose();
     } catch (err) {

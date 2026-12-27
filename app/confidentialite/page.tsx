@@ -89,16 +89,20 @@ export default function PrivacyPage() {
               <p>
                 La durée de conservation envisagée est d’un an, soit environ une saison. La suppression automatique
                 au bout de cette période n’est pas encore mise en place : les données peuvent donc être conservées
-                au-delà. Vous pouvez modifier ou supprimer vos entrées dans l’application et demander la suppression
-                de vos données ou de votre compte par e-mail.
+                au-delà. Vous pouvez modifier ou supprimer vos entrées dans l’application, et{' '}
+                <Link className="text-purple-700 dark:text-purple-300 underline" href="/suppression-compte">
+                  supprimer votre compte et toutes vos données
+                </Link>{' '}
+                à tout moment, ou le demander par e-mail.
               </p>
             </section>
 
             <section>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-3">Stockage sur votre appareil</h2>
               <p>
-                L’application utilise le stockage local du navigateur pour la session, le thème et les données
-                des calculateurs. Ces données restent sur votre appareil jusqu’à leur suppression par l’application
+                L’application utilise le stockage local du navigateur pour la session, le thème, les données
+                des calculateurs, une copie de vos entrées et de votre profil consultable sans réseau, et les entrées
+                saisies hors connexion en attente d’envoi. Ces données restent sur votre appareil jusqu’à leur suppression par l’application
                 ou dans les paramètres de votre navigateur.
               </p>
             </section>

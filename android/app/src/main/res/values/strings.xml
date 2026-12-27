@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Carnet de Progression</string>
+    <string name="launcher_name">Carnet</string>
+
+    <!-- En cas de changement de domaine, modifier les trois valeurs ci-dessous -->
+    <string name="host" translatable="false">progression-carnet.vercel.app</string>
+    <string name="launch_url" translatable="false">https://progression-carnet.vercel.app/dashboard</string>
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://progression-carnet.vercel.app\"
+            }
+        }]
+    </string>
+</resources>

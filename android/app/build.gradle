@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Renseigné par .github/workflows/android.yml. Sans clé, seule la version de test peut être compilée.
+def keystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+
+android {
+    namespace 'app.vercel.progression_carnet'
+    compileSdk 36
+
+    defaultConfig {
+        // Identifiant définitif dès la première publication sur Google Play.
+        // Il doit rester identique à package_name dans public/.well-known/assetlinks.json.
+        applicationId 'app.vercel.progression_carnet'
+        minSdk 26
+        targetSdk 36
+        // Google Play refuse deux envois avec le même numéro
+        versionCode((System.getenv('VERSION_CODE') ?: '1').toInteger())
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias 'carnet'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            signingConfig signingConfigs.findByName('release')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // Bibliothèque de Google : affiche le site en plein écran, avec Chrome comme moteur
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

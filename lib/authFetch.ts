@@ -3,6 +3,22 @@
 // one refresh: Supabase rotates refresh tokens, and reusing an old one can
 // revoke the whole session.
 
+// Un refus du serveur et une absence de réseau n'appellent pas la même réaction :
+// sans réseau, la session reste valable et la saisie peut être gardée sur l'appareil.
+export class NetworkError extends Error {
+  constructor() {
+    super('Pas de connexion internet');
+  }
+}
+
+async function request(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new NetworkError();
+  }
+}
+
 let refreshInFlight: Promise<string | null> | null = null;
 
 export class SessionExpiredError extends Error {
@@ -24,11 +40,12 @@ async function refreshSession(): Promise<string | null> {
   const session = readSession();
   if (!session?.refresh_token) return null;
 
-  const response = await fetch('/api/auth/refresh', {
+  const response = await request('/api/auth/refresh', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token: session.refresh_token }),
   });
+  if (response.status >= 500) throw new NetworkError();
   if (!response.ok) return null;
 
   const data = await response.json();
@@ -46,11 +63,9 @@ async function refreshSession(): Promise<string | null> {
 
 function refreshOnce(): Promise<string | null> {
   if (!refreshInFlight) {
-    refreshInFlight = refreshSession()
-      .catch(() => null)
-      .finally(() => {
-        refreshInFlight = null;
-      });
+    refreshInFlight = refreshSession().finally(() => {
+      refreshInFlight = null;
+    });
   }
   return refreshInFlight;
 }
@@ -60,7 +75,7 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
   if (!token) throw new SessionExpiredError();
 
   const withToken = (t: string) =>
-    fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${t}` } });
+    request(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${t}` } });
 
   const response = await withToken(token);
   if (response.status !== 401) return response;
