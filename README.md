@@ -22,6 +22,8 @@ Journal de progression pour le badminton et les échecs : après chaque match ou
 - Mode sombre
 - Suggestions : les joueurs connectés peuvent envoyer une idée depuis le tableau de bord ; les administrateurs autorisés voient les 100 plus récentes dans une boîte privée, sans notification e-mail.
 - [Politique de confidentialité](./app/confidentialite/page.tsx), notamment pour les noms d'adversaires
+- Hors ligne : consulter son carnet, ajouter un match, un tournoi, un entraînement ou une préparation ; les entrées restent sur l'appareil et partent au retour du réseau. Modifier ou supprimer une entrée déjà envoyée demande une connexion.
+- Suppression du compte et de toutes ses données depuis le profil
 - Installable sur téléphone (Android : menu Chrome > « Installer l'application » ; iPhone : Safari > Partager > « Sur l'écran d'accueil »)
 
 ## Stack
@@ -56,6 +58,14 @@ ON CONFLICT DO NOTHING;
 
 Sans cette autorisation, personne ne peut lire la boîte. Pour retirer un accès, supprimer la ligne correspondante de `site_suggestion_admins` depuis SQL Editor.
 
+### Appli Android
+
+Le dossier [android/](./android) contient l'appli destinée à Google Play. Elle est compilée par GitHub Actions. Voir [android/PUBLICATION.md](./android/PUBLICATION.md).
+
+### Mode hors ligne
+
+[public/sw.js](./public/sw.js) garde une copie des pages, et [lib/offlineEntries.ts](./lib/offlineEntries.ts) garde les entrées en attente. Le mode hors ligne n'est actif qu'en production : pour l'essayer, lancer `npm run build && npm start`. Une nouvelle page utilisable sans réseau doit être ajoutée à `APP_PAGES` dans `sw.js`.
+
 ## Structure
 
 ```
@@ -67,6 +77,8 @@ app/
   profile/              profil joueur
   info/                 crédits
   confidentialite/      politique de confidentialité
+  suppression-compte/   suppression du compte
+android/                appli Android
 components/             formulaires, liste, graphique, profil
 lib/                    types, classements, thème
 supabase/setup.sql      schéma, RLS, vues

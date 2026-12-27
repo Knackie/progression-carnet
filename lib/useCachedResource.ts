@@ -2,16 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authFetch } from '@/lib/authFetch';
+import { userScope } from '@/lib/userScope';
 
 const CACHE_PREFIX = 'cache:';
-
-function userScope(): string {
-  try {
-    return JSON.parse(localStorage.getItem('sb-user') || 'null')?.id || 'anon';
-  } catch {
-    return 'anon';
-  }
-}
 
 const storageKey = (key: string) => `${CACHE_PREFIX}${userScope()}:${key}`;
 

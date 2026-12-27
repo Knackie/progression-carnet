@@ -290,6 +290,12 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+
+        <p className="text-center text-sm">
+          <Link href="/suppression-compte" className="text-gray-600 underline dark:text-gray-300">
+            Supprimer mon compte
+          </Link>
+        </p>
       </div>
 
       {/* Modal d'édition */}

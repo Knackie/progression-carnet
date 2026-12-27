@@ -3,12 +3,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { validateSetScores } from '@/lib/badmintonScore';
 import { prepFields } from '@/lib/matchPrep';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { sport, date, entry_type, notes, score, opponent_level, match_result, strengths, weaknesses, improvement_axes } = body;
     if (body.badnet_match_id != null && (typeof body.badnet_match_id !== 'string' || !/^\d{1,20}$/.test(body.badnet_match_id) || sport !== 'badminton' || entry_type !== 'match')) {
       return NextResponse.json({ error: 'Identifiant de match BadNet invalide.' }, { status: 400 });
+    }
+    if (body.id != null && (typeof body.id !== 'string' || !UUID.test(body.id))) {
+      return NextResponse.json({ error: "Identifiant d'entrée invalide." }, { status: 400 });
     }
     const { sets: set_scores, error: setsError } = validateSetScores(body.set_scores);
     const { fields: prep, error: prepError } = prepFields(body, false);
@@ -52,6 +57,7 @@ export async function POST(request: NextRequest) {
       .from('progression_entries')
       .insert([
         {
+          ...(body.id ? { id: body.id } : {}),
           user_id: user.id,
           sport,
           date,
@@ -72,6 +78,17 @@ export async function POST(request: NextRequest) {
       ])
       .select()
       .single();
+
+    // Renvoi d'une entrée déjà enregistrée, dont la réponse s'était perdue : ce n'est pas une erreur
+    if (error?.code === '23505' && body.id && error.message.includes('progression_entries_pkey')) {
+      const { data: existing } = await supabase
+        .from('progression_entries')
+        .select()
+        .eq('id', body.id)
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (existing) return NextResponse.json({ data: existing });
+    }
 
     if (error) {
       console.error('Insert error:', error);

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Sport } from '@/lib/types';
 import { BADMINTON_RANKING_GROUPS, CHESS_LEVELS } from '@/lib/rankings';
-import { authFetch } from '@/lib/authFetch';
+import { createEntry } from '@/lib/offlineEntries';
 import { EMPTY_SETS, SetInput, matchWinner, parseSets } from '@/lib/badmintonScore';
 import SetScoresInput, { DerivedResult } from './SetScoresInput';
 import PointsDeltaInput, { parsePointsDelta } from './PointsDeltaInput';
@@ -97,23 +97,11 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
   const removeTournamentMatch = (id: number) =>
     setTournamentMatches(list => (list.length > 1 ? list.filter(m => m.id !== id) : list));
 
-  const postEntry = async (payload: Record<string, unknown>) => {
-    const response = await authFetch('/api/entries', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || 'Erreur lors de la création');
-    }
-  };
-
   const submitSingleEntry = async () => {
     const parsed = isBadmintonMatch ? parseSets(setInputs) : { sets: [], error: null };
     if (parsed.error) throw new Error(parsed.error);
 
-    await postEntry({
+    const outcome = await createEntry({
       sport: selectedSport,
       date,
       entry_type: entryType,
@@ -138,7 +126,11 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
     setStrengths(['', '', '']);
     setWeaknesses(['', '', '']);
     setAxes(['', '', '']);
-    setSuccess('Entrée créée avec succès!');
+    setSuccess(
+      outcome === 'sent'
+        ? 'Entrée créée avec succès!'
+        : 'Pas de réseau : entrée gardée sur ce téléphone, elle partira au retour de la connexion.'
+    );
   };
 
   // Chaque match du tournoi devient une entrée "match" : stats et graphiques restent justes.
@@ -177,9 +169,11 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
     });
 
     let saved = 0;
+    let pending = 0;
     try {
       for (const { payload } of prepared) {
-        await postEntry(payload);
+        const outcome = await createEntry(payload, { keepLocal: pending > 0 });
+        if (outcome === 'pending') pending += 1;
         saved += 1;
       }
     } catch (err) {
@@ -194,7 +188,10 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
     setTournamentNotes('');
     setTournamentMatches([newTournamentMatch(nextMatchId)]);
     setNextMatchId(id => id + 1);
-    setSuccess(`${saved} match${saved > 1 ? 's' : ''} enregistré${saved > 1 ? 's' : ''} !`);
+    setSuccess(
+      `${saved} match${saved > 1 ? 's' : ''} enregistré${saved > 1 ? 's' : ''} !` +
+        (pending > 0 ? ` Pas de réseau : ${pending} en attente d’envoi sur ce téléphone.` : '')
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -214,7 +211,7 @@ export default function QuickEntryForm({ onEntryCreated, prefill }: QuickEntryFo
         setIsOpen(false);
         setSuccess('');
         if (onEntryCreated) onEntryCreated();
-      }, 1500);
+      }, 2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur inconnue');
     } finally {

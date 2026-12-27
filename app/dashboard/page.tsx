@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import QuickEntryForm, { EntryPrefill } from '@/components/QuickEntryForm';
@@ -13,7 +13,9 @@ import GoalCard from '@/components/GoalCard';
 import InstallButton from '@/components/InstallButton';
 import Greeting from '@/components/Greeting';
 import BadnetImport from '@/components/BadnetImport';
+import OfflineStatus from '@/components/OfflineStatus';
 import { clearCache } from '@/lib/useCachedResource';
+import { parsePending, readPendingRaw } from '@/lib/offlineEntries';
 
 const tileClass =
   'bg-white dark:bg-gray-800 rounded-xl shadow-lg dark:shadow-gray-900/50 p-3 sm:p-4 hover:shadow-xl transition flex flex-col items-center text-center gap-1 dark:border dark:border-gray-700';
@@ -78,15 +80,25 @@ export default function DashboardPage() {
   };
 
   const handleLogout = () => {
+    const pending = parsePending(readPendingRaw()).length;
+    if (
+      pending > 0 &&
+      !confirm(
+        `${pending} entrée${pending > 1 ? 's' : ''} pas encore envoyée${pending > 1 ? 's' : ''}. ` +
+          'Elles restent sur ce téléphone et partiront quand vous vous reconnecterez avec ce compte. Se déconnecter ?'
+      )
+    ) {
+      return;
+    }
     localStorage.removeItem('sb-session');
     localStorage.removeItem('sb-user');
     clearCache();
     router.push('/auth/login');
   };
 
-  const handleEntryCreated = () => {
+  const handleEntryCreated = useCallback(() => {
     setRefreshTrigger(prev => prev + 1);
-  };
+  }, []);
 
   if (isLoading) {
     return (
@@ -174,6 +186,7 @@ export default function DashboardPage() {
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12">
         <Greeting />
+        <OfflineStatus onSent={handleEntryCreated} />
 
         {/* Main action first, then shortcuts */}
         <div className="space-y-3 mb-8 sm:mb-12">
